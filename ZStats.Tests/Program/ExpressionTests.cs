@@ -56,6 +56,7 @@ public class ExpressionTests
             var e = scenario.Server.Sent("File/GetFilledTemplate");
             var lastUpdate = requests.FindLastIndex(r => r.Path == "File/SetInfo");
 
+            Assert.True(lastUpdate >= 0);
             Assert.Equal(4, e.Count);
             Assert.Equal("after", e[2].Query["Expression"]);
             Assert.Equal("after", e[3].Query["Expression"]);

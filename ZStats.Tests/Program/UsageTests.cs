@@ -2,15 +2,24 @@ using ZStats.Tests.Support;
 
 namespace ZStats.Tests.Program;
 
-public class UsageTests
+public class UsageTests : IDisposable
 {
+    private readonly List<string> folders = new();
+
+    public void Dispose()
+    {
+        foreach (var folder in folders)
+            try { Directory.Delete(folder, true); } catch (IOException) { }
+    }
+
     private const string Banner = "ZStats v1.2.2 for JRiver MediaCenter, by Zybex";
     private const string Usage = "Usage: ZStats [zstats.ini]";
 
-    private static string NewFolder()
+    private string NewFolder()
     {
         var folder = Path.Combine(Path.GetTempPath(), "zstats-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
+        folders.Add(folder);
         return folder;
     }
 

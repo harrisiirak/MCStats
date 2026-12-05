@@ -190,17 +190,19 @@ public class PlaylistContentTests
         [Fact]
         public void Expands_a_per_year_playlist_from_the_earliest_year_using_the_year_placeholder()
         {
-            var years = Enumerable.Range(2022, scenario.Now.Year - 2022 + 1).Select(y => $"Year {y} best");
+            var year = scenario.Now.Year;
+            var expected = Enumerable.Range(2022, year - 2022 + 1).Select(y => $"Year {y} best").Concat(new[] { $"Plain ({year - 1})", $"Plain ({year})" });
 
-            Assert.Equal(years, AddedPaths(scenario).Take(scenario.Now.Year - 2022 + 1));
+            Assert.Equal(expected, AddedPaths(scenario));
         }
 
         [Fact]
         public void Expands_a_per_year_playlist_from_its_start_year_with_a_year_suffix()
         {
             var year = scenario.Now.Year;
+            var expected = Enumerable.Range(2022, year - 2022 + 1).Select(y => $"Year {y} best").Concat(new[] { $"Plain ({year - 1})", $"Plain ({year})" });
 
-            Assert.Equal(new[] { $"Plain ({year - 1})", $"Plain ({year})" }, AddedPaths(scenario).TakeLast(2));
+            Assert.Equal(expected, AddedPaths(scenario));
         }
 
         [Fact]
