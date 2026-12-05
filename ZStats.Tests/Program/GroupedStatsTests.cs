@@ -20,9 +20,9 @@ public class GroupedStatsTests
             s.Server.Files[2].Set("Artist", "X");
             s.File(4, history: At(1, 5)).Set("Artist", "Y");
             s.File(5).Set("Artist", "Y");
-            s.File(6, history: At(1, 6)).Set("Album", "Café");
+            s.File(6, history: At(1, 6)).Set("Album", "Caf" + (char)0x00E9);
             s.Server.Files[5].Set("Artist", "Z");
-            s.File(7, history: At(1, 7)).Set("Album", "Café");
+            s.File(7, history: At(1, 7)).Set("Album", "Cafe" + (char)0x0301);
             s.Server.Files[6].Set("Artist", "Z");
             s.Config(Scenario.Base
                 + "[Stats]\nenabled=1\nUpdateField=Album Stats\nGroupByField=Album\nTemplate=[total];[perWeekday]\n"
