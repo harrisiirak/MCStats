@@ -22,9 +22,9 @@ namespace ZStats
                 return reader.ReadToEnd();
         }
 
-        internal static int[] SumArrays(List<List<int>> arrays)
+        internal static int[] SumArrays(List<int[]> arrays)
         {
-            int[] sum = new int[arrays[0].Count];
+            int[] sum = new int[arrays[0].Length];
             foreach (var array in arrays)
                 for (int i = 0; i < sum.Length; i++)
                     sum[i] += array[i];
