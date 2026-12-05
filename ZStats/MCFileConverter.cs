@@ -89,16 +89,16 @@ namespace ZStats
                         i += 4;
                         int codePoint = unit;
                         if (unit >= 0xDC00 && unit <= 0xDFFF)
-                            throw new InvalidOperationException();
+                            throw BadSurrogate(ref reader);
                         if (unit >= 0xD800 && unit <= 0xDBFF)
                         {
                             if (i + 2 >= raw.Length)
-                                throw new InvalidOperationException();
+                                throw BadSurrogate(ref reader);
                             if (raw[i + 1] != (byte)'\\' || raw[i + 2] != (byte)'u')
-                                throw new InvalidOperationException();
+                                throw BadSurrogate(ref reader);
                             int low = ParseHex4(raw, i + 3);
                             if (low < 0xDC00 || low > 0xDFFF)
-                                throw new InvalidOperationException();
+                                throw BadSurrogate(ref reader);
                             i += 6;
                             codePoint = 0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00);
                         }
@@ -112,10 +112,16 @@ namespace ZStats
             return Encoding.UTF8.GetString(bytes.ToArray());
         }
 
+        // the reader's own GetString raises the exception default binding raises for a bad surrogate escape, which the serializer wraps in a JsonException
+        static Exception BadSurrogate(ref Utf8JsonReader reader)
+        {
+            reader.GetString();
+            return new InvalidOperationException();     // fallback in case GetString accepts the name
+        }
+
+        // the tokenizer has already checked that every \u escape is followed by four hex digits
         static int ParseHex4(byte[] raw, int start)
         {
-            if (start + 4 > raw.Length)
-                throw new InvalidOperationException();
             int value = 0;
             for (int i = start; i < start + 4; i++)
             {

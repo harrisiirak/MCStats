@@ -271,8 +271,14 @@ public class MCFileConverterTests : InProcessTest
     public void Treats_an_unpaired_surrogate_escape_in_an_extra_field_name_like_default_binding()
     {
         string json = "[{\"a\\uD800b\":1}]";
-        Assert.ThrowsAny<Exception>(() => Default(json));
-        Assert.ThrowsAny<Exception>(() => Converted(json));
+        AssertBadSurrogateFailure(() => Default(json));
+        AssertBadSurrogateFailure(() => Converted(json));
+    }
+
+    static void AssertBadSurrogateFailure(Func<MCFile> read)
+    {
+        var failure = Assert.Throws<JsonException>(read);
+        Assert.IsType<InvalidOperationException>(failure.InnerException);
     }
 
     [Fact]
@@ -327,32 +333,48 @@ public class MCFileConverterTests : InProcessTest
     public void Rejects_an_escaped_low_surrogate_before_a_high_one_in_an_extra_field_name()
     {
         byte[] bytes = WithName("a\\uDE00\\uD83Db");
-        Assert.ThrowsAny<Exception>(() => ConvertedBytes(bytes));
-        Assert.ThrowsAny<Exception>(() => DefaultBytes(bytes));
+        AssertBadSurrogateFailure(() => ConvertedBytes(bytes));
+        AssertBadSurrogateFailure(() => DefaultBytes(bytes));
+    }
+
+    [Fact]
+    public void Rejects_an_escaped_high_surrogate_followed_by_a_raw_encoded_low_surrogate_in_an_extra_field_name()
+    {
+        byte[] bytes = WithName("a\\uD83D", 0xED, 0xB0, 0x80);
+        AssertBadSurrogateFailure(() => ConvertedBytes(bytes));
+        AssertBadSurrogateFailure(() => DefaultBytes(bytes));
+    }
+
+    [Fact]
+    public void Rejects_a_raw_encoded_high_surrogate_followed_by_an_escaped_low_surrogate_in_an_extra_field_name()
+    {
+        byte[] bytes = WithName("a", 0xED, 0xA0, 0xBD, "\\uDE00");
+        AssertBadSurrogateFailure(() => ConvertedBytes(bytes));
+        AssertBadSurrogateFailure(() => DefaultBytes(bytes));
     }
 
     [Fact]
     public void Rejects_an_escaped_high_surrogate_followed_by_another_escape_in_an_extra_field_name()
     {
         byte[] bytes = WithName("a\\uD83D\\nb");
-        Assert.ThrowsAny<Exception>(() => ConvertedBytes(bytes));
-        Assert.ThrowsAny<Exception>(() => DefaultBytes(bytes));
+        AssertBadSurrogateFailure(() => ConvertedBytes(bytes));
+        AssertBadSurrogateFailure(() => DefaultBytes(bytes));
     }
 
     [Fact]
     public void Rejects_an_escaped_high_surrogate_at_the_end_of_an_extra_field_name()
     {
         byte[] bytes = WithName("a\\uD83D");
-        Assert.ThrowsAny<Exception>(() => ConvertedBytes(bytes));
-        Assert.ThrowsAny<Exception>(() => DefaultBytes(bytes));
+        AssertBadSurrogateFailure(() => ConvertedBytes(bytes));
+        AssertBadSurrogateFailure(() => DefaultBytes(bytes));
     }
 
     [Fact]
     public void Rejects_an_escaped_high_surrogate_followed_by_a_non_low_escape_in_an_extra_field_name()
     {
         byte[] bytes = WithName("a\\uD83D\\u0041");
-        Assert.ThrowsAny<Exception>(() => ConvertedBytes(bytes));
-        Assert.ThrowsAny<Exception>(() => DefaultBytes(bytes));
+        AssertBadSurrogateFailure(() => ConvertedBytes(bytes));
+        AssertBadSurrogateFailure(() => DefaultBytes(bytes));
     }
 
     static byte[] WithName(params object[] parts)
