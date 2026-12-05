@@ -258,6 +258,39 @@ public class MCFileConverterTests : InProcessTest
     }
 
     [Fact]
+    public void Replaces_an_invalid_utf8_byte_in_an_extra_field_name_with_the_replacement_character()
+    {
+        byte[] bytes = { (byte)'[', (byte)'{', (byte)'"', (byte)'a', 0xFF, (byte)'b', (byte)'"', (byte)':', (byte)'1', (byte)'}', (byte)']' };
+        var converted = JsonSerializer.Deserialize<MCFile[]>(new MemoryStream(bytes), MCFileConverter.Options)[0];
+        var plain = JsonSerializer.Deserialize<MCFile[]>(new MemoryStream(bytes))[0];
+        Assert.Equal("a�b", Assert.Single(converted.ExtensionData.Keys));
+        Assert.Equal("a�b", Assert.Single(plain.ExtensionData.Keys));
+    }
+
+    [Fact]
+    public void Treats_an_unpaired_surrogate_escape_in_an_extra_field_name_like_default_binding()
+    {
+        string json = "[{\"a\\uD800b\":1}]";
+        Assert.ThrowsAny<Exception>(() => Default(json));
+        Assert.ThrowsAny<Exception>(() => Converted(json));
+    }
+
+    [Fact]
+    public void Treats_an_escaped_extra_field_name_with_an_invalid_utf8_byte_like_default_binding()
+    {
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes("[{\"\\u0041\u00e9b\":1}]");
+        bytes[8] = 0xFF;
+        string defaultOutcome;
+        try { defaultOutcome = Assert.Single(JsonSerializer.Deserialize<MCFile[]>(new MemoryStream(bytes))[0].ExtensionData.Keys); }
+        catch (Exception) { defaultOutcome = "throws"; }
+        string convertedOutcome;
+        try { convertedOutcome = Assert.Single(JsonSerializer.Deserialize<MCFile[]>(new MemoryStream(bytes), MCFileConverter.Options)[0].ExtensionData.Keys); }
+        catch (Exception) { convertedOutcome = "throws"; }
+        Assert.Equal("throws", defaultOutcome);
+        Assert.Equal(defaultOutcome, convertedOutcome);
+    }
+
+    [Fact]
     public void Keeps_a_null_array_element_as_null()
     {
         var files = JsonSerializer.Deserialize<MCFile[]>("[null,{\"Key\":2}]", MCFileConverter.Options);

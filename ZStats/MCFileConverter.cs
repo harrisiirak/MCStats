@@ -49,7 +49,7 @@ namespace ZStats
                 }
                 else
                 {
-                    string name = reader.GetString();
+                    string name = ReadPropertyName(ref reader);
                     reader.Read();
                     object value = ReadExtraValue(ref reader);
                     file.ExtensionData ??= new CaseInsensitiveDictionary<object>();
@@ -57,6 +57,16 @@ namespace ZStats
                 }
             }
             throw new JsonException();
+        }
+
+        // default binding decodes a property name with a replacing decoder, so invalid UTF-8 becomes U+FFFD instead of failing
+        static string ReadPropertyName(ref Utf8JsonReader reader)
+        {
+            if (reader.ValueIsEscaped)
+                return reader.GetString();
+            return reader.HasValueSequence
+                ? Encoding.UTF8.GetString(reader.ValueSequence.ToArray())
+                : Encoding.UTF8.GetString(reader.ValueSpan);
         }
 
         static int ReadInt32(ref Utf8JsonReader reader)
