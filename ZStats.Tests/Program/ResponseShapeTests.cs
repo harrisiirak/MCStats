@@ -6,7 +6,10 @@ public class ResponseShapeTests
 {
     static string H(int n) => Plays.Days(45000, n);
 
-    static readonly string Body = $$"""
+    // One backslash character, so file 13 spells its key and name with JSON unicode escapes.
+    const char Slash = (char)92;
+
+    static readonly string Body =$$"""
         [
         {"Key": 1,"Name": "t","Date Imported": 1600000000,"Number Plays": 0,"PLAY history": "{{H(1)}}","Album": 12.50},
         {"Key": 2,"Name": "t","Date Imported": 1600000000,"Number Plays": 0,"Play History": "{{H(2)}}","Album": "12.50"},
@@ -20,7 +23,7 @@ public class ResponseShapeTests
         {"Key": 10,"Name": "t","Date Imported": 1600000000,"Number Plays": 0,"Play History": "{{H(10)}}","album": "X","Album": "Zed"},
         {"Key": 11,"Name": "t","Date Imported": 1600000000,"Number Plays": 0,"Play History": "{{H(11)}}","Album": "zed"},
         {"Key": 12,"Name": "t","Date Imported": 1600000000,"Number Plays": 0,"Play History": "{{H(12)}}","Album": "solo","HistoryCount": "x","Unrequested": "zzz"},
-        {"Key": 13,"Name": "t","Date Imported": 1600000000,"Number Plays": 0,"Play History": "{{H(13)}}","Album": "esc"},
+        {"Ke{{Slash}}u0079": 13,"Nam{{Slash}}u0065": "t","Date Imported": 1600000000,"Number Plays": 0,"Play History": "{{H(13)}}","Album": "esc"},
         {"Key": 1000,"Key": 14,"Name": "t","Date Imported": 1600000000,"Number Plays": 0,"Play History": "{{H(14)}}","Album": "dup"},
         {"key": 15,"Name": "t","Date Imported": 1600000000,"Number Plays": 0,"Play History": "{{H(15)}}","Album": "low"},
         {"Key": 16,"Name": "t","Date Imported": 1600000000,"Number Plays": 0}
