@@ -22,11 +22,15 @@ public class ResponseShapeTests
         {"Key": 9,"Name": "t","Date Imported": 1600000000,"Number Plays": 0,"Play History": "{{H(9)}}","Album": "{\"a\": 1}"},
         {"Key": 10,"Name": "t","Date Imported": 1600000000,"Number Plays": 0,"Play History": "{{H(10)}}","album": "X","Album": "Zed"},
         {"Key": 11,"Name": "t","Date Imported": 1600000000,"Number Plays": 0,"Play History": "{{H(11)}}","Album": "zed"},
-        {"Key": 12,"Name": "t","Date Imported": 1600000000,"Number Plays": 0,"Play History": "{{H(12)}}","Album": "solo","HistoryCount": "x","Unrequested": "zzz"},
+        {"Key": 12,"Name": "t","Date Imported": 1600000000,"Number Plays": 0,"Play History": "{{H(12)}}","Album": "solo","HistoryCount": "x","PreHistoryCount": "x","HistoryStart": "y","Unrequested": "zzz"},
         {"Ke{{Slash}}u0079": 13,"Nam{{Slash}}u0065": "t","Date Imported": 1600000000,"Number Plays": 0,"Play History": "{{H(13)}}","Album": "esc"},
         {"Key": 1000,"Key": 14,"Name": "t","Date Imported": 1600000000,"Number Plays": 0,"Play History": "{{H(14)}}","Album": "dup"},
         {"key": 15,"Name": "t","Date Imported": 1600000000,"Number Plays": 0,"Play History": "{{H(15)}}","Album": "low"},
-        {"Key": 16,"Name": "t","Date Imported": 1600000000,"Number Plays": 0}
+        {"Key": 16,"Name": "t","Date Imported": 1600000000,"Number Plays": 0},
+        {"Key": 17,"Name": "t","Date Imported": 1600000000,"number plays": 5,"Play History": "{{H(1)}}","Album": "lcplays"},
+        {"Key": 18,"Name": "t","Date Imported": 1600000000,"Number Plays": 3,"Play History": "{{H(1)}}","Album": "plays"},
+        {"Key": 19,"Name": "t","date imported": 1700000000,"Number Plays": 0,"Album": "lcimport"},
+        {"Key": 20,"name": "lc","Date Imported": 1600000000,"Number Plays": 0,"Album": "lcname"}
         ]
         """;
 
@@ -34,14 +38,19 @@ public class ResponseShapeTests
     {
         public Scenario Scenario { get; } = Scenario.Execute(s =>
         {
-            s.Server.Fields.AddRange(new[] { "Album", "Album Stats", "HistoryCount", "HC Stats" });
-            for (var k = 1; k <= 16; k++)
+            s.Server.Fields.AddRange(new[] { "Album", "Album Stats", "HistoryCount", "HC Stats", "PreHistoryCount", "PHC Stats", "HistoryStart", "HS Stats" });
+            for (var k = 1; k <= 20; k++)
                 s.File(k, history: H(k));
+            s.Server.FailSetInfoFor.Add(20);
             s.Server.SetSearchBody(1, Body);
             s.Config(Scenario.Base
+                + "UpdatePlaylists=1\n"
+                + "[Playlists]\nUnplayed = [unplayed],100\nPre = [prehistory],100\n"
                 + "[Stats]\nenabled=1\nTemplate=[total]\n"
                 + "[Stats]\nenabled=1\nUpdateField=Album Stats\nGroupByField=Album\nTemplate=[total]\n"
-                + "[Stats]\nenabled=1\nUpdateField=HC Stats\nGroupByField=HistoryCount\nTemplate=[total]\n");
+                + "[Stats]\nenabled=1\nUpdateField=HC Stats\nGroupByField=HistoryCount\nTemplate=[total]\n"
+                + "[Stats]\nenabled=1\nUpdateField=PHC Stats\nGroupByField=PreHistoryCount\nTemplate=[total]\n"
+                + "[Stats]\nenabled=1\nUpdateField=HS Stats\nGroupByField=HistoryStart\nTemplate=[total]\n");
         });
 
         public void Dispose() => Scenario.Dispose();
@@ -54,6 +63,12 @@ public class ResponseShapeTests
         public Shapes(ShapesRun run) => scenario = run.Scenario;
 
         string? W(int key, string field) => scenario.Server.Written(key, field);
+
+        string Keys(string playlist)
+        {
+            var id = scenario.Server.Playlists.Single(p => p.Path == playlist).Id.ToString();
+            return scenario.Server.Sent("Playlist/AddFiles").Single(r => r.Query["Playlist"] == id).Query["Keys"];
+        }
 
         [Fact]
         public void Finds_the_history_field_whatever_its_letter_case()
@@ -101,8 +116,41 @@ public class ResponseShapeTests
         [Fact]
         public void Ignores_a_field_named_HistoryCount()
         {
-            Assert.Equal("120", W(12, "HC Stats"));
+            // Files 1 to 15 without 16, 19 and 20 share one group: 1+...+15 = 120, plus one play each for files 17 and 18.
+            Assert.Equal("122", W(12, "HC Stats"));
             Assert.Equal(W(1, "HC Stats"), W(12, "HC Stats"));
+        }
+
+        [Fact]
+        public void Ignores_a_field_named_PreHistoryCount()
+        {
+            Assert.Equal("122", W(12, "PHC Stats"));
+            Assert.Equal(W(1, "PHC Stats"), W(12, "PHC Stats"));
+        }
+
+        [Fact]
+        public void Ignores_a_field_named_HistoryStart()
+        {
+            Assert.Equal("122", W(12, "HS Stats"));
+            Assert.Equal(W(1, "HS Stats"), W(12, "HS Stats"));
+        }
+
+        [Fact]
+        public void Leaves_the_pre_history_count_at_zero_for_a_lower_case_number_plays_property()
+        {
+            Assert.Equal("18", Keys("Pre"));
+        }
+
+        [Fact]
+        public void Leaves_the_import_date_at_zero_for_a_lower_case_date_imported_property()
+        {
+            Assert.Equal("16,20,19", Keys("Unplayed"));
+        }
+
+        [Fact]
+        public void Leaves_the_name_empty_for_a_lower_case_name_property()
+        {
+            Assert.Contains("  FAILED to set field [Play Stats] on file 20:", scenario.Result.Lines);
         }
 
         [Fact]

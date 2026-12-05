@@ -94,6 +94,12 @@ public class FileListTests
         }
 
         [Fact]
+        public void Never_prints_the_no_files_found_message()
+        {
+            Assert.DoesNotContain(scenario.Result.Lines, l => l.StartsWith("No files found"));
+        }
+
+        [Fact]
         public void Stops_after_the_first_search_when_there_are_no_files()
         {
             Assert.Equal(new[] { "Alive", "Authenticate", "Files/Search" }, scenario.Server.Requests.Select(r => r.Path));
