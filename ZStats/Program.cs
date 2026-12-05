@@ -298,6 +298,8 @@ namespace ZStats
                 Dictionary<string, string> templateGroups = new Dictionary<string, string>();
                 Dictionary<string, List<MCFile>> groupIndex = null;
 
+                var prepared = new PreparedTemplate(group.Template, config);
+
                 int ok = 0;
                 int err = 0;
                 int same = 0;
@@ -310,7 +312,7 @@ namespace ZStats
                     string currStats = file.getProperty(group.UpdateField);
                     string template = group.Template;
                     if (string.IsNullOrEmpty(group.GroupByField) || group.GroupByField.ToLower() == "key")
-                        template = fillTemplate(template, file, config);
+                        template = fillTemplate(prepared, file, config);
                     else
                     {
                         string key = file.getProperty(group.GroupByField)?.ToLower();
@@ -328,7 +330,7 @@ namespace ZStats
                                 }
                             }
                             var fgroup = groupIndex.TryGetValue(key, out var found) ? found : new List<MCFile>();
-                            templateGroups[key] = fillGroupTemplate(template, fgroup, config);
+                            templateGroups[key] = fillGroupTemplate(prepared, fgroup, config);
                         }
                         template = templateGroups[key];
                     } 
@@ -385,36 +387,52 @@ namespace ZStats
             return true;
         }
 
-        public static string fillTemplate(string template, MCFile file, Config config)
+        private sealed class PreparedTemplate
         {
-            string tLower = template.ToLower();
-            foreach (var token in config.uniqueTokens)
+            public readonly string template;
+            public readonly Token[] tokens;
+            private readonly Regex[] patterns;
+
+            public PreparedTemplate(string template, Config config)
             {
-                if (tLower.Contains(token.text))
-                {
-                    string value = file.StatsValue(token.text).ToString();
-                    if (token.type == TokenType.PerYear) value = string.Join(config.seriesSeparator, file.YearStatsValue(token.text));
-                    if (token.type == TokenType.PerMonth) value = string.Join(config.seriesSeparator, file.monthlyStats);
-                    if (token.type == TokenType.PerWeekday) value = string.Join(config.seriesSeparator, file.weekdayStats);
-                    template = Regex.Replace(template, $@"\[{token.text}\]", value, RegexOptions.IgnoreCase);
-                }
+                this.template = template;
+                string tLower = template.ToLower();
+                tokens = config.uniqueTokens.Where(t => tLower.Contains(t.text)).ToArray();
+                patterns = new Regex[tokens.Length];
+            }
+
+            public Regex Pattern(int i)
+            {
+                return patterns[i] ??= new Regex($@"\[{tokens[i].text}\]", RegexOptions.IgnoreCase);
+            }
+        }
+
+        private static string fillTemplate(PreparedTemplate prepared, MCFile file, Config config)
+        {
+            string template = prepared.template;
+            for (int i = 0; i < prepared.tokens.Length; i++)
+            {
+                var token = prepared.tokens[i];
+                string value = file.StatsValue(token.text).ToString();
+                if (token.type == TokenType.PerYear) value = string.Join(config.seriesSeparator, file.YearStatsValue(token.text));
+                if (token.type == TokenType.PerMonth) value = string.Join(config.seriesSeparator, file.monthlyStats);
+                if (token.type == TokenType.PerWeekday) value = string.Join(config.seriesSeparator, file.weekdayStats);
+                template = prepared.Pattern(i).Replace(template, value);
             }
             return template;
         }
 
-        public static string fillGroupTemplate(string template, List<MCFile> groupFiles, Config config)
+        private static string fillGroupTemplate(PreparedTemplate prepared, List<MCFile> groupFiles, Config config)
         {
-            string tLower = template.ToLower();
-            foreach (var token in config.uniqueTokens)
+            string template = prepared.template;
+            for (int i = 0; i < prepared.tokens.Length; i++)
             {
-                if (tLower.Contains(token.text))
-                {
-                    string value = groupFiles.Sum(f => f.StatsValue(token.text)).ToString();
-                    if (token.type == TokenType.PerYear) value = string.Join(config.seriesSeparator, Util.SumArrays(groupFiles.Select(f=>f.YearStatsValue(token.text)).ToList()));
-                    if (token.type == TokenType.PerMonth) value = string.Join(config.seriesSeparator, Util.SumArrays(groupFiles.Select(f => f.monthlyStats).ToList()));
-                    if (token.type == TokenType.PerWeekday) value = string.Join(config.seriesSeparator, Util.SumArrays(groupFiles.Select(f => f.weekdayStats).ToList()));
-                    template = Regex.Replace(template, $@"\[{token.text}\]", value, RegexOptions.IgnoreCase);
-                }
+                var token = prepared.tokens[i];
+                string value = groupFiles.Sum(f => f.StatsValue(token.text)).ToString();
+                if (token.type == TokenType.PerYear) value = string.Join(config.seriesSeparator, Util.SumArrays(groupFiles.Select(f=>f.YearStatsValue(token.text)).ToList()));
+                if (token.type == TokenType.PerMonth) value = string.Join(config.seriesSeparator, Util.SumArrays(groupFiles.Select(f => f.monthlyStats).ToList()));
+                if (token.type == TokenType.PerWeekday) value = string.Join(config.seriesSeparator, Util.SumArrays(groupFiles.Select(f => f.weekdayStats).ToList()));
+                template = prepared.Pattern(i).Replace(template, value);
             }
             return template;
         }
