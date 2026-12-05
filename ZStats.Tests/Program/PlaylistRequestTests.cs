@@ -9,6 +9,8 @@ public class PlaylistRequestTests
 
     static string Play(int minutes) => Plays.History(new DateTime(2021, 1, 1, 0, 0, 0).AddMinutes(minutes));
 
+    static string DefaultPlay => Plays.History(new DateTime(2021, 1, 1, 10, 0, 0));
+
     static void AssertExceptionBlock(Scenario scenario, string type)
     {
         var lines = scenario.Result.Lines.ToList();
@@ -95,7 +97,7 @@ public class PlaylistRequestTests
         {
             s.Server.Playlists.Add(new FakePlaylist { Id = 12, Path = "Top" });
             s.Server.Playlists.Add(new FakePlaylist { Id = 13, Path = "TOP" });
-            s.File(1, history: Play(0));
+            s.File(1, history: DefaultPlay);
             s.Config(Playlists + "[Playlists]\nTop = [total]\n");
         });
 
@@ -108,7 +110,7 @@ public class PlaylistRequestTests
         using var scenario = Scenario.Execute(s =>
         {
             s.Server.PlaylistsListStatus = 500;
-            s.File(1, history: Play(0));
+            s.File(1, history: DefaultPlay);
             s.Config(Playlists + "[Playlists]\nTop = [total]\n");
         });
 
@@ -121,7 +123,7 @@ public class PlaylistRequestTests
         using var scenario = Scenario.Execute(s =>
         {
             s.Server.Playlists.Add(new FakePlaylist { Id = 12, Path = "Rock &amp; Roll" });
-            s.File(1, history: Play(0));
+            s.File(1, history: DefaultPlay);
             s.Config(Playlists + "[Playlists]\nRock & Roll = [total]\n");
         });
 
@@ -134,7 +136,7 @@ public class PlaylistRequestTests
     {
         using var scenario = Scenario.Execute(s =>
         {
-            s.File(1, history: Play(0));
+            s.File(1, history: DefaultPlay);
             s.Config(Playlists);
         });
 
@@ -146,7 +148,7 @@ public class PlaylistRequestTests
     {
         public Scenario Scenario { get; } = Scenario.Execute(s =>
         {
-            s.File(1, history: Play(0));
+            s.File(1, history: DefaultPlay);
             s.Config(Scenario.Base + "UpdateStats=1\nUpdatePlaylists=0\n[Stats]\nenabled=1\nTemplate=[total]\n[Playlists]\nTop = [total]\n");
         });
 
