@@ -200,6 +200,13 @@ public class HistoryParsingTests
         }
 
         [Fact]
+        public void Still_ends_with_the_completion_line_and_exit_code_zero()
+        {
+            Assert.StartsWith("Finished in ", scenario.Result.Lines[^1]);
+            Assert.Equal(0, scenario.Result.ExitCode);
+        }
+
+        [Fact]
         public void Writes_no_stats_without_history()
         {
             Assert.Empty(scenario.Server.Sent("File/SetInfo"));

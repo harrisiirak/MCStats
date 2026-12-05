@@ -65,6 +65,12 @@ public class NormalRunTests : IClassFixture<NormalRun>
     }
 
     [Fact]
+    public void Exits_with_code_zero()
+    {
+        Assert.Equal(0, scenario.Result.ExitCode);
+    }
+
+    [Fact]
     public void Writes_a_carriage_return_after_a_progress_update()
     {
         Assert.Contains("  updating file 1 of 2\r", scenario.Result.Output);

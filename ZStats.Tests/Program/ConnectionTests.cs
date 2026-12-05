@@ -4,29 +4,66 @@ namespace ZStats.Tests.Program;
 
 public class ConnectionTests
 {
-    [Fact]
-    public void Says_it_could_not_connect_when_nothing_listens()
+    public sealed class NothingListensRun : IDisposable
     {
-        using var scenario = Scenario.Execute(s =>
+        public Scenario Scenario { get; } = Scenario.Execute(s =>
         {
             s.Config(Scenario.Base);
             s.Server.Dispose();
         });
 
-        Assert.Contains($"Could not connect to MCWS at http://127.0.0.1:{scenario.Server.Port}/MCWS/v1/", scenario.Result.Lines);
-        Assert.StartsWith("Finished in ", scenario.Result.Lines[^1]);
+        public void Dispose() => Scenario.Dispose();
     }
 
-    [Fact]
-    public void Reports_the_status_code_when_the_server_answers_with_an_error()
+    public class NothingListens : IClassFixture<NothingListensRun>
     {
-        using var scenario = Scenario.Execute(s =>
+        private readonly Scenario scenario;
+
+        public NothingListens(NothingListensRun run) => scenario = run.Scenario;
+
+        [Fact]
+        public void Says_it_could_not_connect_when_nothing_listens()
+        {
+            Assert.Contains($"Could not connect to MCWS at http://127.0.0.1:{scenario.Server.Port}/MCWS/v1/", scenario.Result.Lines);
+        }
+
+        [Fact]
+        public void Ends_with_the_completion_line_and_exit_code_zero()
+        {
+            Assert.StartsWith("Finished in ", scenario.Result.Lines[^1]);
+            Assert.Equal(0, scenario.Result.ExitCode);
+        }
+    }
+
+    public sealed class ServerErrorRun : IDisposable
+    {
+        public Scenario Scenario { get; } = Scenario.Execute(s =>
         {
             s.Config(Scenario.Base);
             s.Server.AliveStatus = 500;
         });
 
-        Assert.Contains($"Connection to http://127.0.0.1:{scenario.Server.Port}/MCWS/v1/ failed with status code 500", scenario.Result.Lines);
+        public void Dispose() => Scenario.Dispose();
+    }
+
+    public class ServerError : IClassFixture<ServerErrorRun>
+    {
+        private readonly Scenario scenario;
+
+        public ServerError(ServerErrorRun run) => scenario = run.Scenario;
+
+        [Fact]
+        public void Reports_the_status_code_when_the_server_answers_with_an_error()
+        {
+            Assert.Contains($"Connection to http://127.0.0.1:{scenario.Server.Port}/MCWS/v1/ failed with status code 500", scenario.Result.Lines);
+        }
+
+        [Fact]
+        public void Ends_with_the_completion_line_and_exit_code_zero()
+        {
+            Assert.StartsWith("Finished in ", scenario.Result.Lines[^1]);
+            Assert.Equal(0, scenario.Result.ExitCode);
+        }
     }
 
     public sealed class OldVersionRun : IDisposable
@@ -56,6 +93,13 @@ public class ConnectionTests
         public void Stops_after_the_version_check()
         {
             Assert.Equal(new[] { "Alive" }, scenario.Server.Requests.Select(r => r.Path));
+        }
+
+        [Fact]
+        public void Ends_with_the_completion_line_and_exit_code_zero()
+        {
+            Assert.StartsWith("Finished in ", scenario.Result.Lines[^1]);
+            Assert.Equal(0, scenario.Result.ExitCode);
         }
     }
 
@@ -129,6 +173,19 @@ public class ConnectionTests
         public void Prints_no_generic_failure_line_for_a_read_only_login()
         {
             Assert.DoesNotContain(scenario.Result.Lines, l => l.StartsWith("Authentication failed"));
+        }
+
+        [Fact]
+        public void Stops_after_the_read_only_login()
+        {
+            Assert.Equal(new[] { "Alive", "Authenticate" }, scenario.Server.Requests.Select(r => r.Path));
+        }
+
+        [Fact]
+        public void Ends_with_the_completion_line_and_exit_code_zero()
+        {
+            Assert.StartsWith("Finished in ", scenario.Result.Lines[^1]);
+            Assert.Equal(0, scenario.Result.ExitCode);
         }
     }
 }
