@@ -296,6 +296,7 @@ namespace ZStats
                 Console.WriteLine($"Updating statistics field [{group.UpdateField}]{groupStr}");
 
                 Dictionary<string, string> templateGroups = new Dictionary<string, string>();
+                Dictionary<string, List<MCFile>> groupIndex = null;
 
                 int ok = 0;
                 int err = 0;
@@ -315,7 +316,18 @@ namespace ZStats
                         string key = file.getProperty(group.GroupByField)?.ToLower();
                         if (!templateGroups.ContainsKey(key))
                         {
-                            var fgroup = files.Where(f => f.getProperty(group.GroupByField).Equals(key, StringComparison.InvariantCultureIgnoreCase)).ToList();
+                            if (groupIndex == null)
+                            {
+                                groupIndex = new Dictionary<string, List<MCFile>>(StringComparer.InvariantCultureIgnoreCase);
+                                foreach (var f in files)
+                                {
+                                    string value = f.getProperty(group.GroupByField);
+                                    if (!groupIndex.TryGetValue(value, out var members))
+                                        groupIndex[value] = members = new List<MCFile>();
+                                    members.Add(f);
+                                }
+                            }
+                            var fgroup = groupIndex.TryGetValue(key, out var found) ? found : new List<MCFile>();
                             templateGroups[key] = fillGroupTemplate(template, fgroup, config);
                         }
                         template = templateGroups[key];
