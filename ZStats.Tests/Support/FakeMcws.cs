@@ -48,20 +48,52 @@ public sealed class FakeMcws : IDisposable
     const string Prefix = "/MCWS/v1/";
     const string Failure = "<Response Status=\"Failure\"/>";
 
-    readonly HttpListener listener = new();
+    const int BindAttempts = 10;
+
+    readonly HttpListener listener;
     readonly object gate = new();
     readonly List<RecordedRequest> requests = new();
     readonly Dictionary<int, byte[]> searchBodies = new();
     int searchCalls;
 
-    public FakeMcws() : this(FreePort()) { }
+    public FakeMcws()
+    {
+        // The port is chosen first and bound afterwards, so another process can take it in between: retry with a new port.
+        for (var attempt = 1; ; attempt++)
+        {
+            var port = FreePort();
+            try
+            {
+                listener = Bind(port);
+                Port = port;
+                break;
+            }
+            catch (HttpListenerException) when (attempt < BindAttempts) { }
+        }
+        new Thread(Serve) { IsBackground = true }.Start();
+    }
 
     public FakeMcws(int port)
     {
+        listener = Bind(port);
         Port = port;
-        listener.Prefixes.Add($"http://127.0.0.1:{port}/");
-        listener.Start();
         new Thread(Serve) { IsBackground = true }.Start();
+    }
+
+    static HttpListener Bind(int port)
+    {
+        var attempt = new HttpListener();
+        try
+        {
+            attempt.Prefixes.Add($"http://127.0.0.1:{port}/");
+            attempt.Start();
+            return attempt;
+        }
+        catch
+        {
+            attempt.Close();
+            throw;
+        }
     }
 
     public int Port { get; }
