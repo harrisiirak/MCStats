@@ -6,7 +6,7 @@ public class PreHistoryTests
 {
     const string PreHistory = "Pre History";
     const string ExceptionHeader = "An exception occurred during execution! Please report this issue to the developer:";
-    const string Inference = "InferPreHistory={0}\nPreHistoryField=Pre History\n[Stats]\nenabled=1\nTemplate=[total];[prehistory]\n";
+    const string InferenceConfig = "InferPreHistory={0}\nPreHistoryField=Pre History\n[Stats]\nenabled=1\nTemplate=[total];[prehistory]\n";
 
     static void InferenceFiles(Scenario s)
     {
@@ -19,22 +19,22 @@ public class PreHistoryTests
         s.File(6, numberPlays: 1, history: "45001;45002");
     }
 
-    public sealed class InferenceRunFixture : IDisposable
+    public sealed class InferenceRun : IDisposable
     {
         public Scenario Scenario { get; } = Scenario.Execute(s =>
         {
             InferenceFiles(s);
-            s.Config(Scenario.Base + string.Format(Inference, 1));
+            s.Config(Scenario.Base + string.Format(InferenceConfig, 1));
         });
 
         public void Dispose() => Scenario.Dispose();
     }
 
-    public class InferenceRun : IClassFixture<InferenceRunFixture>
+    public class Inference : IClassFixture<InferenceRun>
     {
         private readonly Scenario scenario;
 
-        public InferenceRun(InferenceRunFixture run) => scenario = run.Scenario;
+        public Inference(InferenceRun run) => scenario = run.Scenario;
 
         [Fact]
         public void Reports_no_pre_history_when_the_play_count_matches_the_history()
@@ -103,22 +103,22 @@ public class PreHistoryTests
         }
     }
 
-    public sealed class NoInferenceRunFixture : IDisposable
+    public sealed class NoInferenceRun : IDisposable
     {
         public Scenario Scenario { get; } = Scenario.Execute(s =>
         {
             InferenceFiles(s);
-            s.Config(Scenario.Base + string.Format(Inference, 0));
+            s.Config(Scenario.Base + string.Format(InferenceConfig, 0));
         });
 
         public void Dispose() => Scenario.Dispose();
     }
 
-    public class NoInferenceRun : IClassFixture<NoInferenceRunFixture>
+    public class NoInference : IClassFixture<NoInferenceRun>
     {
         private readonly Scenario scenario;
 
-        public NoInferenceRun(NoInferenceRunFixture run) => scenario = run.Scenario;
+        public NoInference(NoInferenceRun run) => scenario = run.Scenario;
 
         [Fact]
         public void Leaves_inferred_plays_out_of_the_total_when_inference_is_off()
@@ -141,7 +141,7 @@ public class PreHistoryTests
             s.Server.Fields.Add(PreHistory);
             s.File(1, numberPlays: 1, history: "2023-03-15 00:00");
             s.File(2, numberPlays: 5, imported: 1678492800, history: "2023-03-20 00:00");
-            s.Config(Scenario.Base + "HistoryFormat=yyyy-MM-dd HH:mm\n" + string.Format(Inference, 1));
+            s.Config(Scenario.Base + "InferPreHistory=1\nPreHistoryField=Pre History\nHistoryFormat=yyyy-MM-dd HH:mm\n[Stats]\nenabled=1\nTemplate=[total]\n");
         });
 
         Assert.Equal("2023-03-14 00:00;2023-03-13 00:00;2023-03-12 00:00;2023-03-11 00:00", scenario.Server.Written(2, PreHistory));
@@ -152,10 +152,9 @@ public class PreHistoryTests
     {
         using var scenario = Scenario.Execute(s =>
         {
-            s.Server.Fields.Add(PreHistory);
-            s.File(1, numberPlays: 0, history: "abc");
+            s.File(1, numberPlays: 1, history: "abc");
             s.File(2, numberPlays: 3, history: "45000");
-            s.Config(Scenario.Base + string.Format(Inference, 1));
+            s.Config(Scenario.Base + "InferPreHistory=1\n[Stats]\nenabled=1\nTemplate=[total]\n");
         });
 
         var lines = scenario.Result.Lines.ToList();

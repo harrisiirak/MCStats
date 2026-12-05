@@ -15,9 +15,9 @@ public class HistoryParsingTests
             s.File(1, history: "45000;45001;45002");
             s.File(2, history: "45000,5;45001.5");
             s.File(3);
-            s.File(4, numberPlays: 0, history: "45000;;45001;");
-            s.File(5, numberPlays: 0, history: "45000;abc;45002");
-            s.File(6, numberPlays: 0, history: " 45000 ; 45001");
+            s.File(4, numberPlays: 2, history: "45000;;45001;");
+            s.File(5, numberPlays: 3, history: "45000;abc;45002");
+            s.File(6, numberPlays: 2, history: " 45000 ; 45001");
             s.Config(Scenario.Base + Total);
         });
 
@@ -174,7 +174,7 @@ public class HistoryParsingTests
         Assert.StartsWith("System.IndexOutOfRangeException:", lines[at + 1]);
     }
 
-    public sealed class NoHistoryRunFixture : IDisposable
+    public sealed class NoHistoryRun : IDisposable
     {
         public Scenario Scenario { get; } = Scenario.Execute(s =>
         {
@@ -186,11 +186,11 @@ public class HistoryParsingTests
         public void Dispose() => Scenario.Dispose();
     }
 
-    public class NoHistoryRun : IClassFixture<NoHistoryRunFixture>
+    public class NoHistory : IClassFixture<NoHistoryRun>
     {
         private readonly Scenario scenario;
 
-        public NoHistoryRun(NoHistoryRunFixture run) => scenario = run.Scenario;
+        public NoHistory(NoHistoryRun run) => scenario = run.Scenario;
 
         [Fact]
         public void Prints_the_no_history_error()
