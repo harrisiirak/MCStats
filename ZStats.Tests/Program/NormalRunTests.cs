@@ -5,13 +5,11 @@ namespace ZStats.Tests.Program;
 
 public sealed class NormalRun : IDisposable
 {
-    private const string Base = "[JRiver]\nMCserver={server}\nMCuser=user\nMCpass=pass\nUpdatePlaylists=0\nRunExpressions=0\nInferPreHistory=0\n";
-
     public Scenario Scenario { get; } = Scenario.Execute(s =>
     {
         s.File(1, history: Plays.Days(45000, 2));
         s.File(2, history: Plays.Days(45000, 1));
-        s.Config(Base + "UpdatePlaylists=1\n[Stats]\nenabled=1\nTemplate=[total]\n[Playlists]\nTop = [total],10\n");
+        s.Config(Scenario.Base +"UpdatePlaylists=1\n[Stats]\nenabled=1\nTemplate=[total]\n[Playlists]\nTop = [total],10\n");
     });
 
     public void Dispose() => Scenario.Dispose();

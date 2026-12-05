@@ -2,6 +2,8 @@ namespace ZStats.Tests.Support;
 
 public sealed class Scenario : IDisposable
 {
+    public const string Base = "[JRiver]\nMCserver={server}\nMCuser=user\nMCpass=pass\nUpdatePlaylists=0\nRunExpressions=0\nInferPreHistory=0\n";
+
     Scenario(string culture)
     {
         Culture = culture;
