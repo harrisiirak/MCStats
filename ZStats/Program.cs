@@ -417,8 +417,8 @@ namespace ZStats
                 var token = prepared.tokens[i];
                 string value = file.StatsValue(token.text).ToString();
                 if (token.type == TokenType.PerYear) value = string.Join(config.seriesSeparator, file.YearStatsValue(token.text));
-                if (token.type == TokenType.PerMonth) value = string.Join(config.seriesSeparator, file.monthlyStats);
-                if (token.type == TokenType.PerWeekday) value = string.Join(config.seriesSeparator, file.weekdayStats);
+                if (token.type == TokenType.PerMonth) value = string.Join(config.seriesSeparator, file.Stats.monthly);
+                if (token.type == TokenType.PerWeekday) value = string.Join(config.seriesSeparator, file.Stats.weekday);
                 template = prepared.Pattern(i).Replace(template, value);
             }
             return template;
@@ -432,8 +432,8 @@ namespace ZStats
                 var token = prepared.tokens[i];
                 string value = groupFiles.Sum(f => f.StatsValue(token.text)).ToString();
                 if (token.type == TokenType.PerYear) value = string.Join(config.seriesSeparator, Util.SumArrays(groupFiles.Select(f=>f.YearStatsValue(token.text)).ToList()));
-                if (token.type == TokenType.PerMonth) value = string.Join(config.seriesSeparator, Util.SumArrays(groupFiles.Select(f => f.monthlyStats).ToList()));
-                if (token.type == TokenType.PerWeekday) value = string.Join(config.seriesSeparator, Util.SumArrays(groupFiles.Select(f => f.weekdayStats).ToList()));
+                if (token.type == TokenType.PerMonth) value = string.Join(config.seriesSeparator, Util.SumArrays(groupFiles.Select(f => f.Stats.monthly).ToList()));
+                if (token.type == TokenType.PerWeekday) value = string.Join(config.seriesSeparator, Util.SumArrays(groupFiles.Select(f => f.Stats.weekday).ToList()));
                 template = prepared.Pattern(i).Replace(template, value);
             }
             return template;

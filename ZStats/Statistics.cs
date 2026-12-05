@@ -43,9 +43,7 @@ namespace ZStats
                 config.expandPlaylistYears(startYear);
 
             // calculate file stats
-            foreach (var file in files)
-                if (!ComputeStats(file))
-                    return false;
+            ComputeAll(files, new StatsLayout(config.uniqueTokens));
 
             // populate playlists with top files
             if (config.updatePlaylists)
@@ -59,70 +57,97 @@ namespace ZStats
             return true;
         }
 
-        private bool ComputeStats(MCFile file)
+        private void ComputeAll(List<MCFile> files, StatsLayout layout)
         {
-            file.ComputedStats = new Dictionary<string, int>();
-            file.yearlyStats = new Dictionary<string, List<int>>();
-            file.monthlyStats = new List<int>();
-            file.weekdayStats = new List<int>(); 
-            file.LastPlayed = file.played.Count == 0 ? DateTime.MinValue : file.played.Min(p => p);
+            Token[] tokens = layout.tokens;
+            int T = tokens.Length;
+            DateTime recentCut = config.Now.AddMonths(-1), unpopularCut = config.Now.AddYears(-1);
+            int nowYear = config.Now.Year;
 
-            foreach (var tokenObj in config.uniqueTokens)
+            var rangeIdx = new List<int>(); var perYearIdx = new List<int>();
+            int[][] distinct = new int[T][];
+            int perWeekdayTokens = 0, perMonthTokens = 0;
+            for (int i = 0; i < T; i++)
+                switch (tokens[i].type)
+                {
+                    case TokenType.Range: rangeIdx.Add(i); break;
+                    case TokenType.Weekday: case TokenType.Month: case TokenType.Year: distinct[i] = tokens[i].values.Distinct().ToArray(); break;
+                    case TokenType.PerYear: perYearIdx.Add(i); break;
+                    case TokenType.PerWeekday: perWeekdayTokens++; break;
+                    case TokenType.PerMonth: perMonthTokens++; break;
+                }
+            DateTime[] rangeStart = rangeIdx.Select(i => tokens[i].start).ToArray();
+            DateTime[] rangeEnd = rangeIdx.Select(i => tokens[i].end).ToArray();
+
+            int[] yearHist = new int[10000], monthHist = new int[13], weekdayHist = new int[7], rangeCounts = new int[rangeIdx.Count];
+            var touchedYears = new List<int>();
+
+            FileStats Build(MCFile file)
             {
-                string token = tokenObj.text;
-                switch (tokenObj.type)
+                int[] values = new int[T];
+                int r = 0;
+                for (int i = 0; i < T; i++)
                 {
-                    case TokenType.Range:
-                        file.ComputedStats[token] = file.played.Count(p => p >= tokenObj.start && p < tokenObj.end);
-                        break;
-                    case TokenType.Weekday:
-                        file.ComputedStats[token] = file.played.Count(p => tokenObj.values.Contains((int)p.DayOfWeek));
-                        break;
-                    case TokenType.Month:
-                        file.ComputedStats[token] = file.played.Count(p => tokenObj.values.Contains((int)p.Month));
-                        break;
-                    case TokenType.Year:
-                        file.ComputedStats[token] = file.played.Count(p => tokenObj.values.Contains((int)p.Year));
-                        break;
-                    case TokenType.Unplayed:
-                        file.ComputedStats[token] = file.LastPlayed == DateTime.MinValue ? 1 : 0;
-                        break;
-                    case TokenType.PreHistory:
-                        file.ComputedStats[token] = file.PreHistoryCount;
-                        break;
-                    case TokenType.Recent:
-                        file.ComputedStats[token] = file.LastPlayed < config.Now.AddMonths(-1) ? 0 : 1;
-                        break;
-                    case TokenType.Unpopular:
-                        file.ComputedStats[token] = file.LastPlayed < config.Now.AddYears(-1) ? 1 : 0;
-                        break;
-                    case TokenType.PerWeekday:
-                        for (int i = 0; i <= 6; i++)
-                            file.weekdayStats.Add(file.played.Count(p => (int)p.DayOfWeek == i));    // TODO: user-defined weekstart
-                        break;
-                    case TokenType.PerMonth:
-                        for (int i = 1; i <= 12; i++)
-                            file.monthlyStats.Add(file.played.Count(p => p.Month == i));
-                        break;
-                    case TokenType.PerYear:
-                        int year1 = tokenObj.values != null && tokenObj.values.Count > 0 ? tokenObj.values[0] : startYear;
-                        List<int> counts = new List<int>();
-                        for (int i = year1; i <= config.Now.Year; i++)
-                            counts.Add(file.played.Count(p => p.Year == i));
-                        file.yearlyStats[token] = counts;
-                        break;
+                    int v = 0;
+                    switch (tokens[i].type)
+                    {
+                        case TokenType.Range: v = rangeCounts[r++]; break;
+                        case TokenType.Weekday: foreach (int d in distinct[i]) if (d >= 0 && d < 7) v += weekdayHist[d]; break;
+                        case TokenType.Month: foreach (int m in distinct[i]) if (m >= 1 && m <= 12) v += monthHist[m]; break;
+                        case TokenType.Year: foreach (int y in distinct[i]) if (y >= 1 && y < 10000) v += yearHist[y]; break;
+                        case TokenType.Unplayed: v = file.LastPlayed == DateTime.MinValue ? 1 : 0; break;
+                        case TokenType.PreHistory: v = file.PreHistoryCount; break;
+                        case TokenType.Recent: v = file.LastPlayed < recentCut ? 0 : 1; break;
+                        case TokenType.Unpopular: v = file.LastPlayed < unpopularCut ? 1 : 0; break;
+                    }
+                    values[i] = v;
+                }
+                int[] weekday = new int[7 * perWeekdayTokens];
+                for (int k = 0; k < weekday.Length; k++) weekday[k] = weekdayHist[k % 7];
+                int[] monthly = new int[12 * perMonthTokens];
+                for (int k = 0; k < monthly.Length; k++) monthly[k] = monthHist[1 + k % 12];
+                int[][] yearly = new int[perYearIdx.Count][];
+                for (int k = 0; k < yearly.Length; k++)
+                {
+                    var vals = tokens[perYearIdx[k]].values;
+                    int year1 = vals != null && vals.Count > 0 ? vals[0] : startYear;
+                    int[] counts = new int[Math.Max(0, nowYear - year1 + 1)];
+                    for (int j = 0; j < counts.Length; j++) { int y = year1 + j; if (y >= 1 && y < 10000) counts[j] = yearHist[y]; }
+                    yearly[k] = counts;
+                }
+                return new FileStats(layout, values, weekday, monthly, yearly);
+            }
 
-                    default:
-                        tokenObj.invalid = true;
-                        break;
-                }
-                if (tokenObj.invalid)
+            FileStats unplayed = null;
+            foreach (var file in files)
+            {
+                var played = file.played;
+                if (played.Count == 0)
                 {
-                    Console.WriteLine($"  ERROR - invalid sort token in config file: [{token}]");
-                    return false;
+                    file.LastPlayed = DateTime.MinValue;
+                    if (file.PreHistoryCount == 0) { file.Stats = unplayed ??= Build(file); continue; }
+                    file.Stats = Build(file);
+                    continue;
                 }
-            }       
-            return true;
+                DateTime earliest = DateTime.MaxValue;
+                foreach (DateTime p in played)
+                {
+                    if (p < earliest) earliest = p;
+                    int y = p.Year;
+                    if (yearHist[y]++ == 0) touchedYears.Add(y);
+                    monthHist[p.Month]++;
+                    weekdayHist[(int)p.DayOfWeek]++;
+                    for (int r = 0; r < rangeStart.Length; r++)
+                        if (p >= rangeStart[r] && p < rangeEnd[r]) rangeCounts[r]++;
+                }
+                file.LastPlayed = earliest;
+                file.Stats = Build(file);
+                foreach (int y in touchedYears) yearHist[y] = 0;
+                touchedYears.Clear();
+                Array.Clear(monthHist, 0, monthHist.Length);
+                Array.Clear(weekdayHist, 0, weekdayHist.Length);
+                Array.Clear(rangeCounts, 0, rangeCounts.Length);
+            }
         }
 
         private bool PopulatePlaylist(MCPlaylist playlist, List<MCFile> files)
