@@ -165,27 +165,23 @@ public sealed class FakeMcws : IDisposable
         {
             case "Alive":
             {
-                if (AliveStatus != 200) return (AliveStatus, null);
                 var xml = $"<Response Status=\"OK\"><Item Name=\"ProgramName\">{ProgramName}</Item>"
                     + (OmitProgramVersion ? "" : $"<Item Name=\"ProgramVersion\">{ProgramVersion}</Item>")
                     + $"<Item Name=\"FriendlyName\">{FriendlyName}</Item><Item Name=\"Platform\">{Platform}</Item></Response>";
-                return Ok(xml);
+                return (AliveStatus, Bytes(xml));
             }
             case "Authenticate":
-                if (AuthStatus != 200) return (AuthStatus, null);
-                return Ok($"<Response Status=\"OK\"><Item Name=\"Token\">t</Item><Item Name=\"ReadOnly\">{(ReadOnly ? 1 : 0)}</Item></Response>");
+                return (AuthStatus, Bytes($"<Response Status=\"OK\"><Item Name=\"Token\">t</Item><Item Name=\"ReadOnly\">{(ReadOnly ? 1 : 0)}</Item></Response>"));
             case "Files/Search":
             {
-                if (SearchStatus != 200) return (SearchStatus, null);
                 lock (gate)
-                    if (searchBodies.TryGetValue(searchCall, out var raw)) return (200, raw);
-                return Ok(SearchJson(query.GetValueOrDefault("Fields") ?? ""));
+                    if (searchBodies.TryGetValue(searchCall, out var raw)) return (SearchStatus, raw);
+                return (SearchStatus, Bytes(SearchJson(query.GetValueOrDefault("Fields") ?? "")));
             }
             case "Library/Fields":
-                if (FieldsStatus != 200) return (FieldsStatus, null);
-                return Ok("<Response Status=\"OK\"><Fields>"
+                return (FieldsStatus, Bytes("<Response Status=\"OK\"><Fields>"
                     + string.Concat(Fields.Select(f => $"<Field Name=\"{f}\" DataType=\"String\"/>"))
-                    + "</Fields></Response>");
+                    + "</Fields></Response>"));
             case "Library/CreateField":
                 if (FailCreateField) return Fail();
                 Fields.Add(query.GetValueOrDefault("Name") ?? "");
@@ -203,10 +199,9 @@ public sealed class FakeMcws : IDisposable
                 if (FailExpressionFor.Contains(KeyOf(query))) return Fail();
                 return Ok($"<Response Status=\"OK\"><Item Name=\"Value\">{Uri.EscapeDataString(ExpressionValue)}</Item></Response>");
             case "Playlists/List":
-                if (PlaylistsListStatus != 200) return (PlaylistsListStatus, null);
-                return Ok("<Response Status=\"OK\">"
+                return (PlaylistsListStatus, Bytes("<Response Status=\"OK\">"
                     + string.Concat(Playlists.Select(p => $"<Item><Field Name=\"ID\">{p.Id}</Field><Field Name=\"Name\">x</Field><Field Name=\"Path\">{p.Path}</Field><Field Name=\"Type\">Playlist</Field></Item>"))
-                    + "</Response>");
+                    + "</Response>"));
             case "Playlists/Add":
             {
                 if (FailCreatePlaylist) return Fail();
@@ -247,7 +242,9 @@ public sealed class FakeMcws : IDisposable
     static int KeyOf(Dictionary<string, string> query)
         => int.TryParse(query.GetValueOrDefault("File"), out var key) ? key : -1;
 
-    static (int, byte[]?) Ok(string xml) => (200, Encoding.UTF8.GetBytes(xml));
+    static byte[] Bytes(string text) => Encoding.UTF8.GetBytes(text);
+
+    static (int, byte[]?) Ok(string xml) => (200, Bytes(xml));
 
     static (int, byte[]?) Fail() => (500, Encoding.UTF8.GetBytes(Failure));
 }
