@@ -42,7 +42,7 @@ public sealed class ZStatsRun
         {
             process.Kill(true);
             process.WaitForExit();
-            var partial = read.IsCompleted ? read.Result : "";
+            var partial = read.Wait(TimeSpan.FromSeconds(5)) ? read.Result : "";
             throw new TimeoutException($"ZStats did not exit in time. Output so far:\n{partial}");
         }
 
