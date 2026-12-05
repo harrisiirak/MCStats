@@ -197,7 +197,7 @@ namespace ZStats
                 if (withHistory && !string.IsNullOrEmpty(config.preHistoryField))
                     data = Regex.Replace(data, $"\"{config.preHistoryField}\":", "\"PreHistory\":", RegexOptions.IgnoreCase);
 
-                files = JsonSerializer.Deserialize<MCFile[]>(data)?.ToList();
+                files = JsonSerializer.Deserialize<MCFile[]>(data, MCFileConverter.Options)?.ToList();
             }
             catch 
             {
