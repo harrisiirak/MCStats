@@ -125,6 +125,7 @@ namespace ZStats
                 if (played.Count == 0)
                 {
                     file.LastPlayed = DateTime.MinValue;
+                    // Shared on purpose: every unplayed file with no pre-history gets the same FileStats instance.
                     if (file.PreHistoryCount == 0) { file.Stats = unplayed ??= Build(file); continue; }
                     file.Stats = Build(file);
                     continue;

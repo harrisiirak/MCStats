@@ -4,8 +4,8 @@ namespace ZStats.Tests.Unit;
 
 public class MCFileConverterTests : InProcessTest
 {
-    static MCFile Default(string json) => JsonSerializer.Deserialize<MCFile[]>(json)[0];
-    static MCFile Converted(string json) => JsonSerializer.Deserialize<MCFile[]>(json, MCFileConverter.Options)[0];
+    static MCFile Default(string json) => JsonSerializer.Deserialize<MCFile[]>(json)![0];
+    static MCFile Converted(string json) => JsonSerializer.Deserialize<MCFile[]>(json, MCFileConverter.Options)![0];
 
     sealed class OneByteStream : Stream
     {
@@ -261,8 +261,8 @@ public class MCFileConverterTests : InProcessTest
     public void Replaces_an_invalid_utf8_byte_in_an_extra_field_name_with_the_replacement_character()
     {
         byte[] bytes = { (byte)'[', (byte)'{', (byte)'"', (byte)'a', 0xFF, (byte)'b', (byte)'"', (byte)':', (byte)'1', (byte)'}', (byte)']' };
-        var converted = JsonSerializer.Deserialize<MCFile[]>(new MemoryStream(bytes), MCFileConverter.Options)[0];
-        var plain = JsonSerializer.Deserialize<MCFile[]>(new MemoryStream(bytes))[0];
+        var converted = JsonSerializer.Deserialize<MCFile[]>(new MemoryStream(bytes), MCFileConverter.Options)![0];
+        var plain = JsonSerializer.Deserialize<MCFile[]>(new MemoryStream(bytes))![0];
         Assert.Equal("a�b", Assert.Single(converted.ExtensionData.Keys));
         Assert.Equal("a�b", Assert.Single(plain.ExtensionData.Keys));
     }
@@ -389,13 +389,14 @@ public class MCFileConverterTests : InProcessTest
         return bytes.ToArray();
     }
 
-    static MCFile ConvertedBytes(byte[] bytes) => JsonSerializer.Deserialize<MCFile[]>(new MemoryStream(bytes), MCFileConverter.Options)[0];
-    static MCFile DefaultBytes(byte[] bytes) => JsonSerializer.Deserialize<MCFile[]>(new MemoryStream(bytes))[0];
+    static MCFile ConvertedBytes(byte[] bytes) => JsonSerializer.Deserialize<MCFile[]>(new MemoryStream(bytes), MCFileConverter.Options)![0];
+    static MCFile DefaultBytes(byte[] bytes) => JsonSerializer.Deserialize<MCFile[]>(new MemoryStream(bytes))![0];
 
     [Fact]
     public void Keeps_a_null_array_element_as_null()
     {
         var files = JsonSerializer.Deserialize<MCFile[]>("[null,{\"Key\":2}]", MCFileConverter.Options);
+        Assert.NotNull(files);
         Assert.Equal(2, files.Length);
         Assert.Null(files[0]);
     }
@@ -412,8 +413,8 @@ public class MCFileConverterTests : InProcessTest
         string json = "[{\"Key\":1,\"Name\":\"first\",\"n\":12.50,\"s\":\"x\"}," +
                       "{\"Key\":2,\"Name\":\"second\",\"t\":true,\"o\":{\"a\": 1},\"HistoryCount\":3}," +
                       "{\"Key\":3,\"Name\":\"third\",\"n\":123456789012345678901234567890,\"z\":null}]";
-        var expected = JsonSerializer.Deserialize<MCFile[]>(json, MCFileConverter.Options);
-        var actual = JsonSerializer.Deserialize<MCFile[]>(new OneByteStream(System.Text.Encoding.UTF8.GetBytes(json)), MCFileConverter.Options);
+        var expected = JsonSerializer.Deserialize<MCFile[]>(json, MCFileConverter.Options)!;
+        var actual = JsonSerializer.Deserialize<MCFile[]>(new OneByteStream(System.Text.Encoding.UTF8.GetBytes(json)), MCFileConverter.Options)!;
 
         Assert.Equal(3, actual.Length);
         for (int i = 0; i < 3; i++)

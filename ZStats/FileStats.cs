@@ -22,6 +22,7 @@ namespace ZStats
         }
     }
 
+    // Instances are shared between files (all unplayed files with no pre-history share one), so the arrays must never be written after Statistics computes them.
     public sealed class FileStats
     {
         public readonly StatsLayout layout;

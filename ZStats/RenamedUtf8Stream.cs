@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 namespace ZStats
 {
     // Read-only stream of the UTF-8 encoding of pattern.Replace(text, replacement), for a replacement without '$'.
+    // Throws InvalidDataException when the output would begin with U+FEFF, matching the string overload of JsonSerializer, which fails on a leading byte order mark.
     public sealed class RenamedUtf8Stream : Stream
     {
         const int MaxChars = 4096;
@@ -71,7 +72,7 @@ namespace ZStats
                 if (!emitted)
                 {
                     emitted = true;
-                    if (span[0] == '﻿') throw new InvalidDataException("The renamed text begins with a byte order mark character.");
+                    if (span[0] == '\xFEFF') throw new InvalidDataException("The renamed text begins with a byte order mark character.");
                 }
 
                 encoder.Convert(span.Slice(0, Math.Min(MaxChars, span.Length)), pending, false, out int used, out int bytes, out _);

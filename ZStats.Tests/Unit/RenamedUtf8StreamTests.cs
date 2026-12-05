@@ -96,14 +96,14 @@ public class RenamedUtf8StreamTests : InProcessTest
     [Fact]
     public void Fails_when_the_output_would_start_with_a_byte_order_mark_character()
     {
-        using var stream = new RenamedUtf8Stream("﻿[]", P, R);
+        using var stream = new RenamedUtf8Stream("\xFEFF[]", P, R);
         Assert.Throws<InvalidDataException>(() => stream.Read(new byte[4096], 0, 4096));
     }
 
     [Fact]
     public void Does_not_fail_when_a_match_replaces_a_leading_byte_order_mark_character()
     {
-        using var stream = new RenamedUtf8Stream("﻿1]", new Regex("﻿"), "[");
+        using var stream = new RenamedUtf8Stream("\xFEFF1]", new Regex("\xFEFF"), "[");
         Assert.Equal("[1]", Text(ReadAll(stream, 4096)));
     }
 
