@@ -192,12 +192,21 @@ namespace ZStats
                 string data = mc.SearchFiles(config.MCfilter, fields);
                 if (data == null) return false;
 
-                if (withHistory)
-                    data = Regex.Replace(data, $"\"{config.historyField}\":", "\"History\":", RegexOptions.IgnoreCase);
-                if (withHistory && !string.IsNullOrEmpty(config.preHistoryField))
-                    data = Regex.Replace(data, $"\"{config.preHistoryField}\":", "\"PreHistory\":", RegexOptions.IgnoreCase);
-
-                files = JsonSerializer.Deserialize<MCFile[]>(data, MCFileConverter.Options)?.ToList();
+                if (!withHistory)
+                    files = JsonSerializer.Deserialize<MCFile[]>(data, MCFileConverter.Options)?.ToList();
+                else
+                {
+                    var pattern = new Regex($"\"{config.historyField}\":", RegexOptions.IgnoreCase);
+                    string replacement = "\"History\":";
+                    if (!string.IsNullOrEmpty(config.preHistoryField))
+                    {
+                        data = pattern.Replace(data, replacement);
+                        pattern = new Regex($"\"{config.preHistoryField}\":", RegexOptions.IgnoreCase);
+                        replacement = "\"PreHistory\":";
+                    }
+                    using (var stream = new RenamedUtf8Stream(data, pattern, replacement))
+                        files = JsonSerializer.Deserialize<MCFile[]>(stream, MCFileConverter.Options)?.ToList();
+                }
             }
             catch 
             {
