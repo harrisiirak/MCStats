@@ -127,27 +127,27 @@ namespace ZStats
 
         private bool PopulatePlaylist(MCPlaylist playlist, List<MCFile> files)
         {
+            IEnumerable<MCFile> ordered;
             switch (playlist.sortToken.type)
             {
                 case TokenType.Unplayed:
-                    playlist.files = files.Where(f => f.LastPlayed == DateTime.MinValue).OrderByDescending(f => f.Imported).ToList();
+                    ordered = files.Where(f => f.LastPlayed == DateTime.MinValue).OrderByDescending(f => f.Imported);
                     break;
                 case TokenType.Recent:
-                    playlist.files = files.Where(f => f.LastPlayed != DateTime.MinValue).OrderByDescending(f => f.LastPlayed).ToList();
+                    ordered = files.Where(f => f.LastPlayed != DateTime.MinValue).OrderByDescending(f => f.LastPlayed);
                     break;
                 case TokenType.Unpopular:
-                    playlist.files = files.Where(f => f.LastPlayed != DateTime.MinValue).OrderBy(f => f.LastPlayed).ToList();
+                    ordered = files.Where(f => f.LastPlayed != DateTime.MinValue).OrderBy(f => f.LastPlayed);
                     break;
                 case TokenType.PreHistory:
-                    playlist.files = files.Where(f => f.PreHistoryCount > 0).OrderByDescending(f => f.PreHistoryCount).ToList();
+                    ordered = files.Where(f => f.PreHistoryCount > 0).OrderByDescending(f => f.PreHistoryCount);
                     break;
                 default:
-                    playlist.files = files.Where(f => f.StatsValue(playlist.sortToken.text) > 0).OrderByDescending(f => f.StatsValue(playlist.sortToken.text)).ToList();
+                    ordered = files.Where(f => f.StatsValue(playlist.sortToken.text) > 0).OrderByDescending(f => f.StatsValue(playlist.sortToken.text));
                     break;
             }
 
-            if (playlist.max > 0 && playlist.files.Count > playlist.max)
-                playlist.files = playlist.files.GetRange(0, playlist.max);
+            playlist.files = (playlist.max > 0 ? ordered.Take(playlist.max) : ordered).ToList();
 
             return true;
         }

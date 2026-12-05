@@ -99,6 +99,8 @@ namespace ZStats
             {
                 if (!CheckMCFields()) return;
 
+                files = null;
+
                 if (!ReadMCFiles(true)) return;   
 
                 if (!ProcessFiles()) return;

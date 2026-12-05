@@ -70,7 +70,9 @@ namespace ZStats
 #if DEBUG
             //GenerateRandomDates();
 #endif
-            if (!ParseHistory(dateFormat, offsetMinutes)) return;
+            bool parsed = ParseHistory(dateFormat, offsetMinutes);
+            History = null;
+            if (!parsed) return;
             HistoryCount = played.Count;
             HistoryStart = played.Count == 0 ? Program.config.Now : played.Min();
             PreHistoryCount = Math.Max(0, NumberPlays - played.Count);
