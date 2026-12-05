@@ -24,6 +24,10 @@ public class GroupedStatsTests
             s.Server.Files[5].Set("Artist", "Z");
             s.File(7, history: At(1, 7)).Set("Album", "Cafe" + (char)0x0301);
             s.Server.Files[6].Set("Artist", "Z");
+            s.File(8, history: At(1, 8)).Set("Album", (char)0x00C4 + "RGER");
+            s.Server.Files[7].Set("Artist", "W");
+            s.File(9, history: At(1, 9)).Set("Album", (char)0x00E4 + "rger");
+            s.Server.Files[8].Set("Artist", "W");
             s.Config(Scenario.Base
                 + "[Stats]\nenabled=1\nUpdateField=Album Stats\nGroupByField=Album\nTemplate=[total];[perWeekday]\n"
                 + "[Stats]\nenabled=1\nUpdateField=Artist Stats\nGroupByField=Artist\nTemplate=[total]\n");
@@ -75,6 +79,13 @@ public class GroupedStatsTests
         {
             Assert.Equal("2;0,0,0,1,1,0,0", scenario.Server.Written(6, "Album Stats"));
             Assert.Equal("2;0,0,0,1,1,0,0", scenario.Server.Written(7, "Album Stats"));
+        }
+
+        [Fact]
+        public void Groups_non_ASCII_letters_without_regard_to_case()
+        {
+            Assert.Equal("2;0,0,0,0,0,1,1", scenario.Server.Written(8, "Album Stats"));
+            Assert.Equal("2;0,0,0,0,0,1,1", scenario.Server.Written(9, "Album Stats"));
         }
 
         [Fact]
