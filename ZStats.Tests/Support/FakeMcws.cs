@@ -120,10 +120,18 @@ public sealed class FakeMcws : IDisposable
         {
             HttpListenerContext context;
             try { context = listener.GetContext(); }
-            catch (Exception) { return; }
+            catch (Exception)
+            {
+                if (!listener.IsListening) return;
+                continue;
+            }
 
             try { Handle(context); }
-            catch (Exception) { context.Response.Abort(); }
+            catch (Exception)
+            {
+                try { context.Response.Abort(); }
+                catch (Exception) { }
+            }
         }
     }
 

@@ -28,7 +28,8 @@ public sealed class ZStatsRun
         foreach (var arg in args)
             info.ArgumentList.Add(arg);
 
-        foreach (var name in info.Environment.Keys.Where(k => k.StartsWith("LC_") || k == "LANGUAGE").ToList())
+        foreach (var name in info.Environment.Keys.Where(k => k.StartsWith("LC_") || k == "LANGUAGE"
+            || k == "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT" || k == "DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY").ToList())
             info.Environment.Remove(name);
         info.Environment["LC_ALL"] = culture;
         info.Environment["LANG"] = culture;
