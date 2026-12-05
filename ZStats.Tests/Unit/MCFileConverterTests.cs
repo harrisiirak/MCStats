@@ -278,17 +278,97 @@ public class MCFileConverterTests : InProcessTest
     [Fact]
     public void Treats_an_escaped_extra_field_name_with_an_invalid_utf8_byte_like_default_binding()
     {
-        byte[] bytes = System.Text.Encoding.UTF8.GetBytes("[{\"\\u0041\u00e9b\":1}]");
-        bytes[8] = 0xFF;
-        string defaultOutcome;
-        try { defaultOutcome = Assert.Single(JsonSerializer.Deserialize<MCFile[]>(new MemoryStream(bytes))[0].ExtensionData.Keys); }
-        catch (Exception) { defaultOutcome = "throws"; }
-        string convertedOutcome;
-        try { convertedOutcome = Assert.Single(JsonSerializer.Deserialize<MCFile[]>(new MemoryStream(bytes), MCFileConverter.Options)[0].ExtensionData.Keys); }
-        catch (Exception) { convertedOutcome = "throws"; }
-        Assert.Equal("throws", defaultOutcome);
-        Assert.Equal(defaultOutcome, convertedOutcome);
+        byte[] bytes = WithName("A\\u0041", 0xFF, "b");
+        Assert.Equal("AA�b", Assert.Single(ConvertedBytes(bytes).ExtensionData.Keys));
+        Assert.Equal("AA�b", Assert.Single(DefaultBytes(bytes).ExtensionData.Keys));
     }
+
+    [Fact]
+    public void Replaces_a_truncated_sequence_after_an_escape_in_an_extra_field_name()
+    {
+        byte[] bytes = WithName("x\\n", 0xC3);
+        Assert.Equal("x\n�", Assert.Single(ConvertedBytes(bytes).ExtensionData.Keys));
+        Assert.Equal("x\n�", Assert.Single(DefaultBytes(bytes).ExtensionData.Keys));
+    }
+
+    [Fact]
+    public void Replaces_an_encoded_surrogate_after_an_escape_in_an_extra_field_name()
+    {
+        byte[] bytes = WithName("a\\u0041", 0xED, 0xA0, 0x80);
+        Assert.Equal("aA���", Assert.Single(ConvertedBytes(bytes).ExtensionData.Keys));
+        Assert.Equal("aA���", Assert.Single(DefaultBytes(bytes).ExtensionData.Keys));
+    }
+
+    [Fact]
+    public void Decodes_an_escaped_surrogate_pair_in_an_extra_field_name()
+    {
+        byte[] bytes = WithName("a\\uD83D\\uDE00b");
+        Assert.Equal("a😀b", Assert.Single(ConvertedBytes(bytes).ExtensionData.Keys));
+        Assert.Equal("a😀b", Assert.Single(DefaultBytes(bytes).ExtensionData.Keys));
+    }
+
+    [Fact]
+    public void Decodes_the_simple_escapes_in_an_extra_field_name()
+    {
+        byte[] bytes = WithName("a\\/\\\"\\\\\\b\\f\\r\\tz");
+        Assert.Equal("a/\"\\\b\f\r\tz", Assert.Single(ConvertedBytes(bytes).ExtensionData.Keys));
+        Assert.Equal("a/\"\\\b\f\r\tz", Assert.Single(DefaultBytes(bytes).ExtensionData.Keys));
+    }
+
+    [Fact]
+    public void Keeps_an_escaped_nul_in_an_extra_field_name()
+    {
+        byte[] bytes = WithName("a\\u0000b");
+        Assert.Equal("a\0b", Assert.Single(ConvertedBytes(bytes).ExtensionData.Keys));
+        Assert.Equal("a\0b", Assert.Single(DefaultBytes(bytes).ExtensionData.Keys));
+    }
+
+    [Fact]
+    public void Rejects_an_escaped_low_surrogate_before_a_high_one_in_an_extra_field_name()
+    {
+        byte[] bytes = WithName("a\\uDE00\\uD83Db");
+        Assert.ThrowsAny<Exception>(() => ConvertedBytes(bytes));
+        Assert.ThrowsAny<Exception>(() => DefaultBytes(bytes));
+    }
+
+    [Fact]
+    public void Rejects_an_escaped_high_surrogate_followed_by_another_escape_in_an_extra_field_name()
+    {
+        byte[] bytes = WithName("a\\uD83D\\nb");
+        Assert.ThrowsAny<Exception>(() => ConvertedBytes(bytes));
+        Assert.ThrowsAny<Exception>(() => DefaultBytes(bytes));
+    }
+
+    [Fact]
+    public void Rejects_an_escaped_high_surrogate_at_the_end_of_an_extra_field_name()
+    {
+        byte[] bytes = WithName("a\\uD83D");
+        Assert.ThrowsAny<Exception>(() => ConvertedBytes(bytes));
+        Assert.ThrowsAny<Exception>(() => DefaultBytes(bytes));
+    }
+
+    [Fact]
+    public void Rejects_an_escaped_high_surrogate_followed_by_a_non_low_escape_in_an_extra_field_name()
+    {
+        byte[] bytes = WithName("a\\uD83D\\u0041");
+        Assert.ThrowsAny<Exception>(() => ConvertedBytes(bytes));
+        Assert.ThrowsAny<Exception>(() => DefaultBytes(bytes));
+    }
+
+    static byte[] WithName(params object[] parts)
+    {
+        var bytes = new List<byte>(System.Text.Encoding.ASCII.GetBytes("[{\""));
+        foreach (var part in parts)
+        {
+            if (part is string text) bytes.AddRange(System.Text.Encoding.ASCII.GetBytes(text));
+            else bytes.Add((byte)(int)part);
+        }
+        bytes.AddRange(System.Text.Encoding.ASCII.GetBytes("\":1}]"));
+        return bytes.ToArray();
+    }
+
+    static MCFile ConvertedBytes(byte[] bytes) => JsonSerializer.Deserialize<MCFile[]>(new MemoryStream(bytes), MCFileConverter.Options)[0];
+    static MCFile DefaultBytes(byte[] bytes) => JsonSerializer.Deserialize<MCFile[]>(new MemoryStream(bytes))[0];
 
     [Fact]
     public void Keeps_a_null_array_element_as_null()

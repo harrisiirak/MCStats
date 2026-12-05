@@ -1,5 +1,6 @@
 using System;
 using System.Buffers;
+using System.Collections.Generic;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -59,14 +60,69 @@ namespace ZStats
             throw new JsonException();
         }
 
-        // default binding decodes a property name with a replacing decoder, so invalid UTF-8 becomes U+FFFD instead of failing
+        // default binding unescapes a property name without validating its bytes, then decodes it with a replacing decoder:
+        // invalid UTF-8 becomes U+FFFD, and only a bad surrogate escape fails
         static string ReadPropertyName(ref Utf8JsonReader reader)
         {
-            if (reader.ValueIsEscaped)
-                return reader.GetString();
-            return reader.HasValueSequence
-                ? Encoding.UTF8.GetString(reader.ValueSequence.ToArray())
-                : Encoding.UTF8.GetString(reader.ValueSpan);
+            byte[] raw = reader.HasValueSequence ? reader.ValueSequence.ToArray() : reader.ValueSpan.ToArray();
+            if (!reader.ValueIsEscaped)
+                return Encoding.UTF8.GetString(raw);
+
+            var bytes = new List<byte>(raw.Length);
+            Span<byte> encoded = stackalloc byte[4];
+            for (int i = 0; i < raw.Length; i++)
+            {
+                if (raw[i] != (byte)'\\')
+                {
+                    bytes.Add(raw[i]);
+                    continue;
+                }
+                switch (raw[++i])
+                {
+                    case (byte)'b': bytes.Add(8); break;
+                    case (byte)'f': bytes.Add(12); break;
+                    case (byte)'n': bytes.Add(10); break;
+                    case (byte)'r': bytes.Add(13); break;
+                    case (byte)'t': bytes.Add(9); break;
+                    case (byte)'u':
+                        int unit = ParseHex4(raw, i + 1);
+                        i += 4;
+                        int codePoint = unit;
+                        if (unit >= 0xDC00 && unit <= 0xDFFF)
+                            throw new InvalidOperationException();
+                        if (unit >= 0xD800 && unit <= 0xDBFF)
+                        {
+                            if (i + 2 >= raw.Length)
+                                throw new InvalidOperationException();
+                            if (raw[i + 1] != (byte)'\\' || raw[i + 2] != (byte)'u')
+                                throw new InvalidOperationException();
+                            int low = ParseHex4(raw, i + 3);
+                            if (low < 0xDC00 || low > 0xDFFF)
+                                throw new InvalidOperationException();
+                            i += 6;
+                            codePoint = 0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00);
+                        }
+                        int count = new Rune(codePoint).EncodeToUtf8(encoded);
+                        for (int j = 0; j < count; j++)
+                            bytes.Add(encoded[j]);
+                        break;
+                    default: bytes.Add(raw[i]); break;       // \" \\ \/
+                }
+            }
+            return Encoding.UTF8.GetString(bytes.ToArray());
+        }
+
+        static int ParseHex4(byte[] raw, int start)
+        {
+            if (start + 4 > raw.Length)
+                throw new InvalidOperationException();
+            int value = 0;
+            for (int i = start; i < start + 4; i++)
+            {
+                int digit = Convert.ToInt32(((char)raw[i]).ToString(), 16);
+                value = value * 16 + digit;
+            }
+            return value;
         }
 
         static int ReadInt32(ref Utf8JsonReader reader)
