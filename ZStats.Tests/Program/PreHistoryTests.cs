@@ -148,6 +148,20 @@ public class PreHistoryTests
     }
 
     [Fact]
+    public void Joins_inferred_timestamps_with_the_configured_history_separator()
+    {
+        using var scenario = Scenario.Execute(s =>
+        {
+            s.Server.Fields.Add(PreHistory);
+            s.File(1, numberPlays: 1, history: "45000");
+            s.File(2, numberPlays: 5, imported: 1678492800, history: "45005");
+            s.Config(Scenario.Base + "InferPreHistory=1\nPreHistoryField=Pre History\nHistorySeparator=|\n[Stats]\nenabled=1\nTemplate=[total]\n");
+        });
+
+        Assert.Equal("44999|44998|44997|44996", scenario.Server.Written(2, PreHistory));
+    }
+
+    [Fact]
     public void An_unparseable_entry_with_inference_and_pending_pre_history_ends_in_the_unhandled_exception_message()
     {
         using var scenario = Scenario.Execute(s =>
