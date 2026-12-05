@@ -20,7 +20,8 @@ public class PlaylistContentTests
     {
         public Scenario Scenario { get; } = Scenario.Execute(s =>
         {
-            s.File(1, history: Plays.History(At(1, 1), At(1, 2), At(1, 3)), numberPlays: 3);
+            // File 1 is played first and last: its earliest play (Jan 1) precedes file 2's (Feb 1) but its latest (Jun 1) follows file 2's (Feb 3), so the two orders disagree.
+            s.File(1, history: Plays.History(At(1, 1), At(1, 2), At(6, 1)), numberPlays: 3);
             s.File(2, history: Plays.History(At(2, 1), At(2, 2), At(2, 3)), numberPlays: 3);
             s.File(3, history: Plays.History(At(3, 1)), numberPlays: 1);
             s.File(4, imported: 1600000000);

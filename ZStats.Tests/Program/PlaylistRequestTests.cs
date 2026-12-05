@@ -33,7 +33,7 @@ public class PlaylistRequestTests
         var keys = scenario.Server.Sent("Playlist/AddFiles").Select(r => r.Query["Keys"]).ToList();
 
         Assert.Equal(new[] { 100, 100, 50 }, keys.Select(k => k.Split(',').Length));
-        Assert.StartsWith("250,249,", keys[0]);
+        Assert.Equal(Enumerable.Range(1, 250).Reverse().Select(k => k.ToString()), string.Join(",", keys).Split(','));
     }
 
     [Fact]
