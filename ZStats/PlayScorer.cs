@@ -16,6 +16,9 @@ namespace ZStats
         readonly bool collectDays;          // a peakday or activedays token exists
         readonly List<int> days = new List<int>();  // day number of every recorded play of the added files, sorted on demand
 
+        readonly bool usesPlayTime;         // a playtime token exists
+        long playSeconds;                   // plays times duration, rounded per added file
+
         int count;
         bool daysSorted = true;
         DateTime earliest, latest;
@@ -37,6 +40,7 @@ namespace ZStats
                 if (tokens[i].playlistOnly) Active = true;
                 if (tokens[i].type == TokenType.OnThisDay || tokens[i].type == TokenType.Hours) rec.Add(i);
                 else if (tokens[i].type == TokenType.PeakDay || tokens[i].type == TokenType.ActiveDays) collectDays = true;
+                else if (tokens[i].type == TokenType.PlayTime) usesPlayTime = true;
                 if (tokens[i].type == TokenType.Favourites)
                 {
                     fav.Add(i);
@@ -53,6 +57,7 @@ namespace ZStats
         public void Reset()
         {
             count = 0;
+            playSeconds = 0;
             earliest = DateTime.MaxValue;
             latest = DateTime.MinValue;
             incomplete = false;
@@ -66,6 +71,7 @@ namespace ZStats
             if (file.NumberPlays > file.RecordedCount) incomplete = true;
             var played = file.played;
             count += played.Count;
+            if (usesPlayTime) playSeconds += (long)Math.Round(played.Count * file.Duration(), MidpointRounding.AwayFromZero);
             foreach (DateTime p in played)
             {
                 if (p < earliest) earliest = p;
@@ -161,6 +167,8 @@ namespace ZStats
                     return PeakDay();
                 case TokenType.ActiveDays:
                     return ActiveDays();
+                case TokenType.PlayTime:
+                    return Clamp(playSeconds);
                 default:
                     return 0;
             }

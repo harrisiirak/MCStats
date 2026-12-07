@@ -184,6 +184,8 @@ namespace ZStats
                 fields.Add(config.historyField);
                 if (config.inferPreHistory && !string.IsNullOrEmpty(config.preHistoryField))
                     fields.Add(config.preHistoryField);
+                if (config.updatePlaylists && config.usesPlayTime)
+                    fields.Add("Duration");
                 fields = fields.Distinct().ToList();
             }
 

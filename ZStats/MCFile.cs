@@ -35,7 +35,12 @@ namespace ZStats
 
         public string getProperty(string name) => ExtensionData != null && ExtensionData.TryGetValue(name, out object value) ? value?.ToString() ?? "" : "";
 
-        public List<DateTime> played = new List<DateTime>();
+        // the Duration field in seconds; 0 when missing, unparsable, negative or not finite
+        public double Duration() =>
+            double.TryParse(getProperty("Duration"), NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
+            && seconds >= 0 && !double.IsInfinity(seconds) ? seconds : 0;
+
+        public List<DateTime> played =new List<DateTime>();
         public List<DateTime> prePlayed = new List<DateTime>();
         public FileStats Stats;
         public DateTime LastPlayed = DateTime.MinValue;
