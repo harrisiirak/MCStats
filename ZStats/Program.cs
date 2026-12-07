@@ -17,7 +17,7 @@ namespace ZStats
         static List<MCFile> files = new List<MCFile>();
 
         static readonly Version RequiredVersion = new Version(28, 0, 93);
-        static readonly Version ZStatsVersion = new Version(1, 3, 0);
+        static readonly Version ZStatsVersion = new Version(1, 3, 1);
 
         static void Main(string[] args)
         {
@@ -191,9 +191,11 @@ namespace ZStats
             {
                 string data = mc.SearchFiles(config.MCfilter, fields);
                 if (data == null) return false;
+                // let the next large allocation reuse the response buffers; measured with the string pool, see PR
+                GC.Collect();
 
                 if (!withHistory)
-                    files = JsonSerializer.Deserialize<MCFile[]>(data, MCFileConverter.Options)?.ToList();
+                    files = JsonSerializer.Deserialize<MCFile[]>(data, MCFileConverter.CreateOptions())?.ToList();
                 else
                 {
                     var pattern = new Regex($"\"{config.historyField}\":", RegexOptions.IgnoreCase);
@@ -201,11 +203,13 @@ namespace ZStats
                     if (!string.IsNullOrEmpty(config.preHistoryField))
                     {
                         data = pattern.Replace(data, replacement);
+                        // let the next large allocation reuse the response buffers; measured with the string pool, see PR
+                        GC.Collect();
                         pattern = new Regex($"\"{config.preHistoryField}\":", RegexOptions.IgnoreCase);
                         replacement = "\"PreHistory\":";
                     }
                     using (var stream = new RenamedUtf8Stream(data, pattern, replacement))
-                        files = JsonSerializer.Deserialize<MCFile[]>(stream, MCFileConverter.Options)?.ToList();
+                        files = JsonSerializer.Deserialize<MCFile[]>(stream, MCFileConverter.CreateOptions())?.ToList();
                 }
             }
             catch 
