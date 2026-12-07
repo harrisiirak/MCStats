@@ -19,7 +19,7 @@ namespace ZStats
         readonly bool usesPlayTime;         // a playtime token exists
         double playSeconds;                  // plays times duration, rounded per added file
 
-        int count;
+        long count;
         bool daysSorted = true;
         DateTime earliest, latest;
         bool incomplete;                    // a file has more plays than its history holds
@@ -156,14 +156,13 @@ namespace ZStats
                 case TokenType.Favourites:
                     return Clamp(Math.Round(1000 * sums[index], MidpointRounding.AwayFromZero));
                 case TokenType.Forgotten:
-                    return count > 0 && latest < token.start ? count : 0;
+                    return count > 0 && latest < token.start ? Clamp(count) : 0;
                 case TokenType.Discovered:
-                    return count > 0 && !incomplete && earliest >= token.start ? count : 0;
+                    return count > 0 && !incomplete && earliest >= token.start ? Clamp(count) : 0;
                 case TokenType.Rising:
-                    return (int)sums[index];
                 case TokenType.OnThisDay:
                 case TokenType.Hours:
-                    return (int)sums[index];
+                    return Clamp(sums[index]);
                 case TokenType.PeakDay:
                     return PeakDay();
                 case TokenType.ActiveDays:
@@ -175,6 +174,6 @@ namespace ZStats
             }
         }
 
-        static int Clamp(double v) => v >= int.MaxValue ? int.MaxValue : (int)v;
+        static int Clamp(double v) => v >= int.MaxValue ? int.MaxValue : v <= int.MinValue ? int.MinValue : (int)v;
     }
 }
