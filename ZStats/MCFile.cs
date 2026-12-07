@@ -37,17 +37,14 @@ namespace ZStats
 
         public List<DateTime> played = new List<DateTime>();
         public List<DateTime> prePlayed = new List<DateTime>();
-        public Dictionary<string, int> ComputedStats;
-        public Dictionary<string, List<int>> yearlyStats;
-        public List<int> monthlyStats;
-        public List<int> weekdayStats;
+        public FileStats Stats;
         public DateTime LastPlayed = DateTime.MinValue;
         public int startYear = DateTime.Now.Year;
 
         static readonly Random rand = new Random();
 
-        public int StatsValue(string token) { if (ComputedStats.TryGetValue(token, out int count)) return count; return 0; }
-        public List<int> YearStatsValue(string token) { if (yearlyStats.TryGetValue(token, out var counts)) return counts; return new List<int>(); }
+        public int StatsValue(string token) => Stats.Value(token);
+        public int[] YearStatsValue(string token) => Stats.Years(token);
 
         public int HistoryCount { get; private set; }           // [play history] length
         public int PreHistoryCount { get; private set; }        // [number plays] minus HistoryCount
@@ -70,7 +67,9 @@ namespace ZStats
 #if DEBUG
             //GenerateRandomDates();
 #endif
-            if (!ParseHistory(dateFormat, offsetMinutes)) return;
+            bool parsed = ParseHistory(dateFormat, offsetMinutes);
+            History = null;
+            if (!parsed) return;
             HistoryCount = played.Count;
             HistoryStart = played.Count == 0 ? Program.config.Now : played.Min();
             PreHistoryCount = Math.Max(0, NumberPlays - played.Count);
