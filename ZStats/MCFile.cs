@@ -40,7 +40,7 @@ namespace ZStats
             double.TryParse(getProperty("Duration"), NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
             && seconds >= 0 && !double.IsInfinity(seconds) ? seconds : 0;
 
-        public List<DateTime> played =new List<DateTime>();
+        public List<DateTime> played = new List<DateTime>();
         public List<DateTime> prePlayed = new List<DateTime>();
         public FileStats Stats;
         public DateTime LastPlayed = DateTime.MinValue;

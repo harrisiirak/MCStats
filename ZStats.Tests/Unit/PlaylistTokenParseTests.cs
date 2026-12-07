@@ -208,6 +208,12 @@ public class PlaylistTokenParseTests : InProcessTest
     }
 
     [Fact]
+    public void Rejects_a_named_window_on_forgotten()
+    {
+        Assert.True(Token.Parse("[forgotten,week]", Now, 1).invalid);
+    }
+
+    [Fact]
     public void Existing_tokens_are_not_playlist_only()
     {
         Assert.False(P("[total]").playlistOnly);

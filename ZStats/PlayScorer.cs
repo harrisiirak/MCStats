@@ -17,7 +17,7 @@ namespace ZStats
         readonly List<int> days = new List<int>();  // day number of every recorded play of the added files, sorted on demand
 
         readonly bool usesPlayTime;         // a playtime token exists
-        long playSeconds;                   // plays times duration, rounded per added file
+        double playSeconds;                  // plays times duration, rounded per added file
 
         int count;
         bool daysSorted = true;
@@ -71,7 +71,7 @@ namespace ZStats
             if (file.NumberPlays > file.RecordedCount) incomplete = true;
             var played = file.played;
             count += played.Count;
-            if (usesPlayTime) playSeconds += (long)Math.Round(played.Count * file.Duration(), MidpointRounding.AwayFromZero);
+            if (usesPlayTime) playSeconds += Math.Round(played.Count * file.Duration(), MidpointRounding.AwayFromZero);
             foreach (DateTime p in played)
             {
                 if (p < earliest) earliest = p;
@@ -108,10 +108,11 @@ namespace ZStats
         }
 
         // The play lies within N days of this date in one of the earlier years.
+        // Checking only the anniversaries next to the play's year is enough because N is at most 30.
         bool OnThisDay(DateTime p, int n)
         {
             int around = now.Year - p.Year;
-            for (int k = Math.Max(1, around - 1); k <= around + 1 && k < now.Year; k++)
+            for (int k = Math.Max(1, around - 1); k <= around + 1 && k < now.Year - 1; k++)
             {
                 DateTime anniversary = now.Date.AddYears(-k);
                 if (p >= anniversary.AddDays(-n) && p < anniversary.AddDays(n + 1)) return true;

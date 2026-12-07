@@ -220,6 +220,39 @@ public class GroupedPlaylistTests
         }
     }
 
+    public sealed class NegativeDurationRun : IDisposable
+    {
+        public Scenario Scenario { get; } = Scenario.Execute(s =>
+        {
+            s.Server.Fields.Add("Album");
+            var clean = s.File(1, history: Plays.History(On(1, 1)));
+            clean.Set("Album", "Clean");
+            clean.Set("Duration", "100");
+            var mixed = s.File(2, history: Plays.History(On(1, 2)));
+            mixed.Set("Album", "Mixed");
+            mixed.Set("Duration", "150");
+            var negative = s.File(3, history: Plays.History(On(1, 3)));
+            negative.Set("Album", "Mixed");
+            negative.Set("Duration", "-100");
+            s.Config(Playlists + "[Playlists]\nTime = [playtime],10,Album\n");
+        });
+
+        public void Dispose() => Scenario.Dispose();
+    }
+
+    public class NegativeDuration : IClassFixture<NegativeDurationRun>
+    {
+        private readonly Scenario scenario;
+
+        public NegativeDuration(NegativeDurationRun run) => scenario = run.Scenario;
+
+        [Fact]
+        public void A_negative_duration_does_not_reduce_an_albums_listening_time()
+        {
+            Assert.Equal("2,3,1", Keys(scenario, "Time"));
+        }
+    }
+
     public sealed class PreHistoryGroupRun : IDisposable
     {
         public Scenario Scenario { get; } = Scenario.Execute(s =>

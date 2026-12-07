@@ -195,8 +195,8 @@ namespace ZStats
             if (updateStats)
                 uniqueTokens = statGroups.Where(g => g.enabled).SelectMany(g => Token.ParseAll(g.Template, Now, weekStart)).ToList();
 
-            // playlist-only tokens are checked before the merge - it keeps one token per text
-            var templateBadToken = uniqueTokens.FirstOrDefault(t => t.playlistOnly);
+            // template tokens are checked before the merge - it keeps one token per text and the first bad one in template order is reported
+            var templateBadToken = uniqueTokens.FirstOrDefault(t => t.invalid || t.playlistOnly);
             uniqueTokens.AddRange(playlists.Select(g => g.sortToken));
             uniqueTokens = uniqueTokens.GroupBy(s => s.text).Select(s => s.First()).ToList();  // distinct
 

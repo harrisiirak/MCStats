@@ -160,6 +160,14 @@ public class PlaylistConfigTests : InProcessTest
     }
 
     [Fact]
+    public void Names_the_first_bad_template_token_in_template_order()
+    {
+        var c = Load("[JRiver]\nUpdateStats=1\n[Stats]\nenabled=1\nTemplate=[bogus];[forgotten]\n");
+        Assert.False(c.valid);
+        Assert.Contains("  Invalid template token: [bogus]", Printed);
+    }
+
+    [Fact]
     public void The_sample_config_loads_with_its_new_playlists()
     {
         using var stream = typeof(ZStats.Token).Assembly.GetManifestResourceStream("ZStats.SampleConfig.ini")!;
