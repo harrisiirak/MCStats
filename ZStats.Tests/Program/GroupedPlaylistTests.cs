@@ -352,4 +352,57 @@ public class GroupedPlaylistTests
             Assert.Equal(50, sent[1].Query["Keys"].Split(',').Length);
         }
     }
+
+    public sealed class TwoFieldsRun : IDisposable
+    {
+        public Scenario Scenario { get; } = Scenario.Execute(s =>
+        {
+            s.Server.Fields.AddRange(new[] { "Album", "Artist" });
+            // Album One has the higher peak day (3), Album Two the more active days (2); the artists mirror the albums.
+            var one = s.File(1, history: Plays.History(On(1, 1), On(1, 1, 11), On(1, 1, 12)));
+            one.Set("Album", "One");
+            one.Set("Artist", "P");
+            var two = s.File(2, history: Plays.History(On(2, 1), On(2, 2)));
+            two.Set("Album", "Two");
+            two.Set("Artist", "Q");
+            var three = s.File(3, history: Plays.History(On(2, 1, 11), On(2, 2, 11)));
+            three.Set("Album", "Two");
+            three.Set("Artist", "Q");
+            s.Config(Playlists + "[Playlists]\nA1 = [peakday],10,Album\nR1 = [activedays],10,Artist\nR2 = [peakday],10,Artist\nA2 = [peakday],10,Album\nA3 = [activedays],10,Album\n");
+        });
+
+        public void Dispose() => Scenario.Dispose();
+    }
+
+    public class TwoFields : IClassFixture<TwoFieldsRun>
+    {
+        private readonly Scenario scenario;
+
+        public TwoFields(TwoFieldsRun run) => scenario = run.Scenario;
+
+        [Fact]
+        public void An_album_list_ranks_by_its_own_token_when_artist_lists_use_other_tokens()
+        {
+            Assert.Equal("1,3,2", Keys(scenario, "A1"));
+            Assert.Equal("1,3,2", Keys(scenario, "A2"));
+        }
+
+        [Fact]
+        public void An_artist_list_ranks_by_active_days()
+        {
+            Assert.Equal("3,2,1", Keys(scenario, "R1"));
+        }
+
+        [Fact]
+        public void An_artist_list_ranks_by_peak_day_after_an_active_days_list_on_the_same_field()
+        {
+            Assert.Equal("1,3,2", Keys(scenario, "R2"));
+        }
+
+        [Fact]
+        public void A_later_album_list_with_another_token_ranks_by_that_token()
+        {
+            Assert.Equal("3,2,1", Keys(scenario, "A3"));
+        }
+    }
 }

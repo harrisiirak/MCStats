@@ -165,26 +165,30 @@ namespace ZStats
             public int[] scores;
         }
 
-        // Groups of each group field, in the order their first file was read; prepared once per field.
-        private readonly Dictionary<string, List<Group>> groupsByField = new Dictionary<string, List<Group>>(StringComparer.OrdinalIgnoreCase);
-        private int[] scoreSlot;    // per token index: slot in Group.scores, -1 for tokens without a stored score
-
-        private List<Group> GroupsOf(string field, List<MCFile> files, List<MCFile> sortedFiles)
+        // The groups of one group field, in the order their first file was read, and the slot of each stored token in their scores.
+        private sealed class FieldGroups
         {
-            if (groupsByField.TryGetValue(field, out var groups)) return groups;
+            public readonly List<Group> groups = new List<Group>();
+            public readonly Dictionary<int, int> slotOfToken = new Dictionary<int, int>();
+        }
 
-            if (scoreSlot == null)
-            {
-                scoreSlot = new int[layout.tokens.Length];
-                Array.Fill(scoreSlot, -1);
-            }
+        // Prepared once per group field.
+        private readonly Dictionary<string, FieldGroups> groupsByField = new Dictionary<string, FieldGroups>(StringComparer.OrdinalIgnoreCase);
+
+        private FieldGroups GroupsOf(string field, List<MCFile> files, List<MCFile> sortedFiles)
+        {
+            if (groupsByField.TryGetValue(field, out var prepared)) return prepared;
+
+            prepared = new FieldGroups();
+            var groups = prepared.groups;
             var scored = new List<int>();
             foreach (var p in config.playlists)
                 if (p.groupField != null && p.sortToken.playlistOnly && string.Equals(p.groupField, field, StringComparison.OrdinalIgnoreCase)
                     && layout.valueIndex.TryGetValue(p.sortToken.text, out int index) && !scored.Contains(index))
                     scored.Add(index);
 
-            groups = new List<Group>();
+            for (int k = 0; k < scored.Count; k++) prepared.slotOfToken[scored[k]] = k;
+
             var byValue = new Dictionary<string, Group>(StringComparer.OrdinalIgnoreCase);
             foreach (var file in files)
             {
@@ -210,19 +214,16 @@ namespace ZStats
                 scorer.Reset();
                 foreach (var file in group.members) scorer.Add(file);
                 for (int k = 0; k < scored.Count; k++)
-                {
-                    scoreSlot[scored[k]] = k;
                     group.scores[k] = scorer.Value(scored[k]);
-                }
             }
 
-            groupsByField[field] = groups;
-            return groups;
+            groupsByField[field] = prepared;
+            return prepared;
         }
 
-        private int Score(Group group, Token token)
+        private int Score(FieldGroups field, Group group, Token token)
         {
-            if (token.playlistOnly) return group.scores[scoreSlot[layout.valueIndex[token.text]]];
+            if (token.playlistOnly) return group.scores[field.slotOfToken[layout.valueIndex[token.text]]];
             long sum = 0;
             foreach (var file in group.members) sum += file.StatsValue(token.text);
             return sum >= int.MaxValue ? int.MaxValue : (int)sum;
@@ -231,8 +232,9 @@ namespace ZStats
         private void PopulateGroupedPlaylist(MCPlaylist playlist, List<MCFile> files, List<MCFile> sortedFiles)
         {
             var token = playlist.sortToken;
-            var ranked = GroupsOf(playlist.groupField, files, sortedFiles)
-                .Select(g => (group: g, score: Score(g, token)))
+            var field = GroupsOf(playlist.groupField, files, sortedFiles);
+            var ranked = field.groups
+                .Select(g => (group: g, score: Score(field, g, token)))
                 .Where(x => x.score > 0)
                 .OrderByDescending(x => x.score)
                 .ThenByDescending(x => x.group.earliest)
