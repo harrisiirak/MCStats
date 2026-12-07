@@ -11,9 +11,13 @@ namespace ZStats
         readonly int[] favourites;          // indexes of the favourites tokens
         readonly int[] rising;              // indexes of the rising tokens
         readonly double[] halfLifeDays;     // per token index, for favourites tokens
-        readonly double[] sums;             // per token index: weighted plays for favourites, plays net of the older period for rising
+        readonly double[] sums;             // per token index: weighted plays for favourites, plays net of the older period for rising, matching plays for onthisday and hours
+        readonly int[] recordedMatches;     // indexes of the onthisday and hours tokens
+        readonly bool collectDays;          // a peakday or activedays token exists
+        readonly List<int> days = new List<int>();  // day number of every recorded play of the added files, sorted on demand
 
         int count;
+        bool daysSorted = true;
         DateTime earliest, latest;
         bool incomplete;                    // a file has more plays than its history holds
 
@@ -27,9 +31,12 @@ namespace ZStats
             sums = new double[tokens.Length];
             var fav = new List<int>();
             var ris = new List<int>();
+            var rec = new List<int>();
             for (int i = 0; i < tokens.Length; i++)
             {
                 if (tokens[i].playlistOnly) Active = true;
+                if (tokens[i].type == TokenType.OnThisDay || tokens[i].type == TokenType.Hours) rec.Add(i);
+                else if (tokens[i].type == TokenType.PeakDay || tokens[i].type == TokenType.ActiveDays) collectDays = true;
                 if (tokens[i].type == TokenType.Favourites)
                 {
                     fav.Add(i);
@@ -39,6 +46,7 @@ namespace ZStats
             }
             favourites = fav.ToArray();
             rising = ris.ToArray();
+            recordedMatches = rec.ToArray();
             Reset();
         }
 
@@ -48,6 +56,8 @@ namespace ZStats
             earliest = DateTime.MaxValue;
             latest = DateTime.MinValue;
             incomplete = false;
+            days.Clear();
+            daysSorted = true;
             Array.Clear(sums, 0, sums.Length);
         }
 
@@ -72,6 +82,63 @@ namespace ZStats
                     else if (p >= tokens[i].start) sums[i]--;
                 }
             }
+            if (recordedMatches.Length > 0 || collectDays)
+            {
+                for (int r = 0; r < file.RecordedCount; r++)
+                {
+                    DateTime p = played[r];
+                    foreach (int i in recordedMatches)
+                        if (tokens[i].type == TokenType.Hours ? InHours(p.Hour, tokens[i]) : OnThisDay(p, tokens[i].values[0])) sums[i]++;
+                    if (collectDays) days.Add((int)(p.Ticks / TimeSpan.TicksPerDay));
+                }
+                if (collectDays) daysSorted = false;
+            }
+        }
+
+        static bool InHours(int hour, Token token)
+        {
+            int from = token.values[0], to = token.values[1];
+            return from < to ? hour >= from && hour < to : hour >= from || hour < to;
+        }
+
+        // The play lies within N days of this date in one of the earlier years.
+        bool OnThisDay(DateTime p, int n)
+        {
+            int around = now.Year - p.Year;
+            for (int k = Math.Max(1, around - 1); k <= around + 1 && k < now.Year; k++)
+            {
+                DateTime anniversary = now.Date.AddYears(-k);
+                if (p >= anniversary.AddDays(-n) && p < anniversary.AddDays(n + 1)) return true;
+            }
+            return false;
+        }
+
+        int PeakDay()
+        {
+            SortDays();
+            int best = 0, run = 0;
+            for (int i = 0; i < days.Count; i++)
+            {
+                run = i > 0 && days[i] == days[i - 1] ? run + 1 : 1;
+                if (run > best) best = run;
+            }
+            return best;
+        }
+
+        int ActiveDays()
+        {
+            SortDays();
+            int distinct = 0;
+            for (int i = 0; i < days.Count; i++)
+                if (i == 0 || days[i] != days[i - 1]) distinct++;
+            return distinct;
+        }
+
+        void SortDays()
+        {
+            if (daysSorted) return;
+            days.Sort();
+            daysSorted = true;
         }
 
         public int Value(int index)
@@ -87,6 +154,13 @@ namespace ZStats
                     return count > 0 && !incomplete && earliest >= token.start ? count : 0;
                 case TokenType.Rising:
                     return (int)sums[index];
+                case TokenType.OnThisDay:
+                case TokenType.Hours:
+                    return (int)sums[index];
+                case TokenType.PeakDay:
+                    return PeakDay();
+                case TokenType.ActiveDays:
+                    return ActiveDays();
                 default:
                     return 0;
             }

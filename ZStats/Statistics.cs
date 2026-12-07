@@ -103,9 +103,8 @@ namespace ZStats
                         case TokenType.PreHistory: v = file.PreHistoryCount; break;
                         case TokenType.Recent: v = file.LastPlayed < recentCut ? 0 : 1; break;
                         case TokenType.Unpopular: v = file.LastPlayed < unpopularCut ? 1 : 0; break;
-                        case TokenType.Favourites: case TokenType.Forgotten: case TokenType.Discovered: case TokenType.Rising:
-                            v = file.played.Count > 0 ? scorer.Value(i) : 0; break;
                     }
+                    if (tokens[i].playlistOnly) v = file.played.Count > 0 ? scorer.Value(i) : 0;
                     values[i] = v;
                 }
                 int[] weekday = new int[7 * perWeekdayTokens];
