@@ -191,6 +191,7 @@ namespace ZStats
             {
                 string data = mc.SearchFiles(config.MCfilter, fields);
                 if (data == null) return false;
+                GC.Collect();
 
                 if (!withHistory)
                     files = JsonSerializer.Deserialize<MCFile[]>(data, MCFileConverter.CreateOptions())?.ToList();
@@ -201,6 +202,7 @@ namespace ZStats
                     if (!string.IsNullOrEmpty(config.preHistoryField))
                     {
                         data = pattern.Replace(data, replacement);
+                        GC.Collect();
                         pattern = new Regex($"\"{config.preHistoryField}\":", RegexOptions.IgnoreCase);
                         replacement = "\"PreHistory\":";
                     }
