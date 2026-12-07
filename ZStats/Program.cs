@@ -193,7 +193,7 @@ namespace ZStats
                 if (data == null) return false;
 
                 if (!withHistory)
-                    files = JsonSerializer.Deserialize<MCFile[]>(data, MCFileConverter.Options)?.ToList();
+                    files = JsonSerializer.Deserialize<MCFile[]>(data, MCFileConverter.CreateOptions())?.ToList();
                 else
                 {
                     var pattern = new Regex($"\"{config.historyField}\":", RegexOptions.IgnoreCase);
@@ -205,7 +205,7 @@ namespace ZStats
                         replacement = "\"PreHistory\":";
                     }
                     using (var stream = new RenamedUtf8Stream(data, pattern, replacement))
-                        files = JsonSerializer.Deserialize<MCFile[]>(stream, MCFileConverter.Options)?.ToList();
+                        files = JsonSerializer.Deserialize<MCFile[]>(stream, MCFileConverter.CreateOptions())?.ToList();
                 }
             }
             catch 

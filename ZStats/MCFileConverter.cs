@@ -10,13 +10,30 @@ namespace ZStats
     // Reads MCFile with the same results as default binding, but keeps extra string and number values as strings instead of JsonElements.
     public sealed class MCFileConverter : JsonConverter<MCFile>
     {
-        public static readonly JsonSerializerOptions Options = CreateOptions();
+        public static readonly JsonSerializerOptions Options = CreateOptions(new MCFileConverter());
 
-        static JsonSerializerOptions CreateOptions()
+        // a new converter with its own pool: equal field names and values read through the returned options share one instance
+        public static JsonSerializerOptions CreateOptions() => CreateOptions(new MCFileConverter(new Dictionary<string, string>(StringComparer.Ordinal)));
+
+        static JsonSerializerOptions CreateOptions(MCFileConverter converter)
         {
             var options = new JsonSerializerOptions();
-            options.Converters.Add(new MCFileConverter());
+            options.Converters.Add(converter);
             return options;
+        }
+
+        readonly Dictionary<string, string> pool;       // null: no sharing
+
+        public MCFileConverter() { }
+
+        MCFileConverter(Dictionary<string, string> pool) => this.pool = pool;
+
+        string Pooled(string text)
+        {
+            if (pool == null) return text;
+            if (pool.TryGetValue(text, out string shared)) return shared;
+            pool.Add(text, text);
+            return text;
         }
 
         public override MCFile Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -50,7 +67,7 @@ namespace ZStats
                 }
                 else
                 {
-                    string name = ReadPropertyName(ref reader);
+                    string name = Pooled(ReadPropertyName(ref reader));
                     reader.Read();
                     object value = ReadExtraValue(ref reader);
                     file.ExtensionData ??= new CaseInsensitiveDictionary<object>();
@@ -156,23 +173,23 @@ namespace ZStats
             return reader.GetString();
         }
 
-        static object ReadExtraValue(ref Utf8JsonReader reader)
+        object ReadExtraValue(ref Utf8JsonReader reader)
         {
             switch (reader.TokenType)
             {
                 case JsonTokenType.String:
                     try
                     {
-                        return reader.GetString();
+                        return Pooled(reader.GetString());
                     }
                     catch (InvalidOperationException)
                     {
                         return JsonElement.ParseValue(ref reader);
                     }
                 case JsonTokenType.Number:
-                    return reader.HasValueSequence
+                    return Pooled(reader.HasValueSequence
                         ? Encoding.UTF8.GetString(reader.ValueSequence.ToArray())
-                        : Encoding.UTF8.GetString(reader.ValueSpan);
+                        : Encoding.UTF8.GetString(reader.ValueSpan));
                 case JsonTokenType.Null:
                     return null;
                 default:
