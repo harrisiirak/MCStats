@@ -158,4 +158,16 @@ public class PlaylistConfigTests : InProcessTest
         Assert.All(c.playlists, p => Assert.Equal("Album", p.groupField));
         Assert.All(c.playlists, p => Assert.Equal(5, p.max));
     }
+
+    [Fact]
+    public void The_sample_config_loads_with_its_new_playlists()
+    {
+        using var stream = typeof(ZStats.Token).Assembly.GetManifestResourceStream("ZStats.SampleConfig.ini")!;
+        using var reader = new StreamReader(stream);
+        var c = Config.Load(WriteTemp(reader.ReadToEnd()), false);
+        Assert.True(c.valid);
+        Assert.Contains(c.playlists, p => p.name == @"Top Plays\Favourites" && p.sortToken.type == TokenType.Favourites);
+        Assert.Contains(c.playlists, p => p.name == @"Top Plays\Night Music" && p.sortToken.type == TokenType.Hours);
+        Assert.DoesNotContain(c.playlists, p => p.groupField != null);
+    }
 }
