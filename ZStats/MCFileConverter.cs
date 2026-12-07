@@ -12,7 +12,7 @@ namespace ZStats
     {
         public static readonly JsonSerializerOptions Options = CreateOptions(new MCFileConverter());
 
-        // a new converter with its own pool: equal field names and values read through the returned options share one instance
+        // a new converter with its own pool: equal field names and values read through the returned options share one instance; use the result for one read on one thread, it keeps every distinct value until dropped
         public static JsonSerializerOptions CreateOptions() => CreateOptions(new MCFileConverter(new Dictionary<string, string>(StringComparer.Ordinal)));
 
         static JsonSerializerOptions CreateOptions(MCFileConverter converter)

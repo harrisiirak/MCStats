@@ -191,6 +191,7 @@ namespace ZStats
             {
                 string data = mc.SearchFiles(config.MCfilter, fields);
                 if (data == null) return false;
+                // let the next large allocation reuse the response buffers; measured with the string pool, see PR
                 GC.Collect();
 
                 if (!withHistory)
@@ -202,6 +203,7 @@ namespace ZStats
                     if (!string.IsNullOrEmpty(config.preHistoryField))
                     {
                         data = pattern.Replace(data, replacement);
+                        // let the next large allocation reuse the response buffers; measured with the string pool, see PR
                         GC.Collect();
                         pattern = new Regex($"\"{config.preHistoryField}\":", RegexOptions.IgnoreCase);
                         replacement = "\"PreHistory\":";
