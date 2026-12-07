@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace ZStats
 {
-    public enum TokenType { Range, Year, Month, Weekday, PerYear, PerMonth, PerWeekday, Recent, Unpopular, Unplayed, PreHistory }
+    public enum TokenType { Range, Year, Month, Weekday, PerYear, PerMonth, PerWeekday, Recent, Unpopular, Unplayed, PreHistory, Favourites, Forgotten, Discovered, OnThisDay, Rising, Hours, PeakDay, ActiveDays, PlayTime }
     public enum Weekdays { Sun = 0, Mon, Tue, Wed, Thu, Fri, Sat }      // C# enum uses Sun=0 on DayOfWeek enum
     public enum Months { Jan = 1, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec }
     
@@ -20,6 +20,7 @@ namespace ZStats
         public DateTime end = DateTime.MaxValue;
         public List<int> values;
         public bool invalid = false;
+        public bool playlistOnly = false;
 
 
         public static bool isValid(string text)
@@ -181,6 +182,69 @@ namespace ZStats
                         break;
                 }
                 return token;
+            }
+
+            // playlist-only tokens with a period before now
+            m = Regex.Match(txt, @"^(favourites|favorites|forgotten|rising|discovered)(?:,(?:(\d{1,3})([hdwmy])?|(week|month|year)))?$");
+            if (m.Success)
+            {
+                string kind = m.Groups[1].Value;
+                string window = m.Groups[4].Value;
+                token.playlistOnly = true;
+                token.type = kind == "favorites" ? TokenType.Favourites : (TokenType)Enum.Parse(typeof(TokenType), kind, true);
+
+                // a named window only applies to discovered, and a period must be 1 to 999
+                if ((window != "" && kind != "discovered") || (m.Groups[2].Success && int.Parse(m.Groups[2].Value) < 1))
+                {
+                    token.invalid = true;
+                    return token;
+                }
+
+                if (window == "" && !m.Groups[2].Success) window = kind == "discovered" ? "year" : "";
+                if (window != "")
+                {
+                    token.start = Parse("[" + window + "]", Now, weekStart).start;
+                    return token;
+                }
+
+                int n = m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : kind == "forgotten" ? 6 : kind == "rising" ? 30 : 90;
+                string unit = m.Groups[3].Success ? m.Groups[3].Value : m.Groups[2].Success || kind != "forgotten" ? "d" : "m";
+                token.start = AddOffset(Now, "-" + n + unit, 0, "d");
+                if (token.type == TokenType.Rising)
+                {
+                    token.end = token.start;
+                    token.start = AddOffset(Now, "-" + 2 * n + unit, 0, "d");
+                }
+                return token;
+            }
+
+            m = Regex.Match(txt, @"^onthisday(?:,(\d{1,2})d?)?$");
+            if (m.Success)
+            {
+                token.type = TokenType.OnThisDay;
+                token.playlistOnly = true;
+                int spread = m.Groups[1].Success ? int.Parse(m.Groups[1].Value) : 3;
+                token.values = new List<int> { spread };
+                token.invalid = spread > 30;
+                return token;
+            }
+
+            m = Regex.Match(txt, @"^hours=(\d{1,2})-(\d{1,2})$");
+            if (m.Success)
+            {
+                token.type = TokenType.Hours;
+                token.playlistOnly = true;
+                int from = int.Parse(m.Groups[1].Value), to = int.Parse(m.Groups[2].Value);
+                token.values = new List<int> { from, to % 24 };
+                token.invalid = from > 23 || to > 24 || from == to % 24;
+                return token;
+            }
+
+            switch (txt)
+            {
+                case "peakday": token.type = TokenType.PeakDay; token.playlistOnly = true; return token;
+                case "activedays": token.type = TokenType.ActiveDays; token.playlistOnly = true; return token;
+                case "playtime": token.type = TokenType.PlayTime; token.playlistOnly = true; return token;
             }
 
             token.invalid = true;

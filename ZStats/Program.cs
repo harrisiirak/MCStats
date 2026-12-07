@@ -17,7 +17,7 @@ namespace ZStats
         static List<MCFile> files = new List<MCFile>();
 
         static readonly Version RequiredVersion = new Version(28, 0, 93);
-        static readonly Version ZStatsVersion = new Version(1, 3, 1);
+        static readonly Version ZStatsVersion = new Version(1, 4, 0);
 
         static void Main(string[] args)
         {
@@ -169,6 +169,16 @@ namespace ZStats
                 }
             }
 
+            if (config.updatePlaylists)
+            {
+                var missing = config.playlistGroupFields.FirstOrDefault(f => !fields.Contains(f, StringComparer.InvariantCultureIgnoreCase));
+                if (missing != null)
+                {
+                    Console.WriteLine($"  grouping field [{missing}] does not exist");
+                    return false;
+                }
+            }
+
             return true;
         }
 
@@ -184,6 +194,10 @@ namespace ZStats
                 fields.Add(config.historyField);
                 if (config.inferPreHistory && !string.IsNullOrEmpty(config.preHistoryField))
                     fields.Add(config.preHistoryField);
+                if (config.updatePlaylists)
+                    fields.AddRange(config.playlistGroupFields.Where(g => !fields.Contains(g, StringComparer.OrdinalIgnoreCase)).ToList());
+                if (config.updatePlaylists && config.usesPlayTime)
+                    fields.Add("Duration");
                 fields = fields.Distinct().ToList();
             }
 

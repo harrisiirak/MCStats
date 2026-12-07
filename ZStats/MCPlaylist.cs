@@ -12,6 +12,7 @@ namespace ZStats
         public string name;
         public int max;
         public Token sortToken;
+        public string groupField;
         public List<MCFile> files;
 
         public MCPlaylist(string name, Token sort, int count)

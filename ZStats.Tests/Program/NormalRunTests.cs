@@ -36,7 +36,7 @@ public class NormalRunTests : IClassFixture<NormalRun>
     {
         Assert.Equal(new[]
         {
-            "ZStats v1.3.1 for JRiver MediaCenter, by Zybex and Harri Siirak <harri@siirak.ee>",
+            "ZStats v1.4.0 for JRiver MediaCenter, by Zybex and Harri Siirak <harri@siirak.ee>",
             "Reading config file: zstats.ini",
             $"Connecting to http://127.0.0.1:{scenario.Server.Port}/MCWS/v1/",
             "Connected to JRiver Media Center 33.0.20 on TestServer",

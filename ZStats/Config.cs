@@ -45,6 +45,8 @@ namespace ZStats
         public List<MCPlaylist> playlists { get; private set; } = new List<MCPlaylist>();
         public List<ConfigStats> statGroups { get; private set; } = new List<ConfigStats>();
         public List<Token> uniqueTokens { get; private set; } = new List<Token>();
+        public List<string> playlistGroupFields { get; private set; } = new List<string>();
+        public bool usesPlayTime { get; private set; }
         public List<string> outputFields => statGroups.Where(g=>g.enabled).Select(g => g.UpdateField).Distinct().ToList();
         public List<string> groupbyFields => statGroups.Where(g => g.enabled).Select(g => g.GroupByField).Distinct().ToList();
         
@@ -145,15 +147,25 @@ namespace ZStats
                     if (section == "playlists")
                     {
                         m = Regex.Match(value, @"^(\[.+?\])\s*(,\s*(\d+))?$", RegexOptions.IgnoreCase);
+                        string groupField = null;
+                        if (!m.Success)
+                        {
+                            m = Regex.Match(value, @"^(\[.+?\])\s*,\s*(\d*)\s*,\s*(.+)$", RegexOptions.IgnoreCase);
+                            if (m.Success)
+                                groupField = m.Groups[3].Value.Trim();
+                        }
+
                         Token sort = Token.Parse(m.Groups[1].Value, Now, weekStart);
-                        if (!m.Success || sort.invalid)
+                        bool ungroupable = groupField != null && (sort.type == TokenType.Recent || sort.type == TokenType.Unpopular || sort.type == TokenType.Unplayed);
+                        if (!m.Success || sort.invalid || ungroupable)
                         {
                             Console.WriteLine($"  Line {i+1}: invalid playlist definition");
                             return false;
                         }
 
-                        int count = string.IsNullOrWhiteSpace(m.Groups[3].Value) ? DEFAULT_PLAYLIST_SIZE : int.Parse(m.Groups[3].Value);
-                        playlists.Add(new MCPlaylist(key, sort, count));
+                        string size = groupField != null ? m.Groups[2].Value : m.Groups[3].Value;
+                        int count = string.IsNullOrWhiteSpace(size) ? DEFAULT_PLAYLIST_SIZE : int.Parse(size);
+                        playlists.Add(new MCPlaylist(key, sort, count) { groupField = groupField });
                     }
 
                     else if (section == "jriver")
@@ -182,15 +194,29 @@ namespace ZStats
             uniqueTokens = new List<Token>();
             if (updateStats)
                 uniqueTokens = statGroups.Where(g => g.enabled).SelectMany(g => Token.ParseAll(g.Template, Now, weekStart)).ToList();
+
+            // template tokens are checked before the merge - it keeps one token per text and the first bad one in template order is reported
+            var templateBadToken = uniqueTokens.FirstOrDefault(t => t.invalid || t.playlistOnly);
             uniqueTokens.AddRange(playlists.Select(g => g.sortToken));
             uniqueTokens = uniqueTokens.GroupBy(s => s.text).Select(s => s.First()).ToList();  // distinct
 
-            var badToken = uniqueTokens.FirstOrDefault(t => t.invalid);
+            var badToken = templateBadToken ?? uniqueTokens.FirstOrDefault(t => t.invalid);
             if (badToken != null)
             {
                 Console.WriteLine($"  Invalid template token: [{badToken.text}]");
                 return false;
             }
+
+            string[] keptFields = { "Key", "Name", "Date Imported", "Number Plays", "HistoryCount", "PreHistoryCount", "HistoryStart", historyField, preHistoryField };
+            var badGroup = playlists.FirstOrDefault(p => p.groupField != null && keptFields.Any(f => f != "" && f.Equals(p.groupField, StringComparison.OrdinalIgnoreCase)));
+            if (badGroup != null)
+            {
+                Console.WriteLine($"  Invalid playlist group field: [{badGroup.groupField}]");
+                return false;
+            }
+
+            playlistGroupFields = playlists.Where(p => p.groupField != null).Select(p => p.groupField).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            usesPlayTime = playlists.Any(p => p.sortToken.type == TokenType.PlayTime);
 
             runBefore = runBefore.Trim();
             runAfter = runAfter.Trim();
@@ -224,7 +250,7 @@ namespace ZStats
                             end = new DateTime(y + 1, 1, 1),
                             text = $"year={y}"
                         };
-                        lists.Add(new MCPlaylist(name, token, playlist.max));
+                        lists.Add(new MCPlaylist(name, token, playlist.max) { groupField = playlist.groupField });
                         if (!uniqueTokens.Any(t=>t.text == token.text))
                             uniqueTokens.Add(token);
                     }

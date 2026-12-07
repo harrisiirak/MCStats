@@ -12,6 +12,8 @@ namespace ZStats
         public List<Token> uniqueTokens = new List<Token>();
         public int totalPlays = 0;
         public int startYear;       // first year seen in PlayHistory
+        PlayScorer scorer;
+        StatsLayout layout;
 
         public Statistics(Config config)
         {
@@ -43,7 +45,9 @@ namespace ZStats
                 config.expandPlaylistYears(startYear);
 
             // calculate file stats
-            ComputeAll(files, new StatsLayout(config.uniqueTokens));
+            layout = new StatsLayout(config.uniqueTokens);
+            scorer = new PlayScorer(layout.tokens, config.Now);
+            ComputeAll(files);
 
             // populate playlists with top files
             if (config.updatePlaylists)
@@ -51,13 +55,13 @@ namespace ZStats
                 Console.WriteLine($"  Preparing playlists");
                 List<MCFile> sortedFiles = files.OrderByDescending(f => f.LastPlayed).ToList();
                 foreach (var playlist in config.playlists)
-                    PopulatePlaylist(playlist, sortedFiles);
+                    PopulatePlaylist(playlist, files, sortedFiles);
             }
 
             return true;
         }
 
-        private void ComputeAll(List<MCFile> files, StatsLayout layout)
+        private void ComputeAll(List<MCFile> files)
         {
             Token[] tokens = layout.tokens;
             int T = tokens.Length;
@@ -100,6 +104,7 @@ namespace ZStats
                         case TokenType.Recent: v = file.LastPlayed < recentCut ? 0 : 1; break;
                         case TokenType.Unpopular: v = file.LastPlayed < unpopularCut ? 1 : 0; break;
                     }
+                    if (tokens[i].playlistOnly) v = file.played.Count > 0 ? scorer.Value(i) : 0;
                     values[i] = v;
                 }
                 int[] weekday = new int[7 * perWeekdayTokens];
@@ -142,6 +147,7 @@ namespace ZStats
                         if (p >= rangeStart[r] && p < rangeEnd[r]) rangeCounts[r]++;
                 }
                 file.LastPlayed = earliest;
+                if (scorer.Active) { scorer.Reset(); scorer.Add(file); }
                 file.Stats = Build(file);
                 foreach (int y in touchedYears) yearHist[y] = 0;
                 touchedYears.Clear();
@@ -149,6 +155,103 @@ namespace ZStats
                 Array.Clear(weekdayHist, 0, weekdayHist.Length);
                 Array.Clear(rangeCounts, 0, rangeCounts.Length);
             }
+        }
+
+        // The files of one group value; members are in tie order, scores hold the playlist-only token values by slot.
+        private sealed class Group
+        {
+            public readonly List<MCFile> members = new List<MCFile>();
+            public DateTime earliest = DateTime.MinValue;
+            public int[] scores;
+        }
+
+        // The groups of one group field, in the order their first file was read, and the slot of each stored token in their scores.
+        private sealed class FieldGroups
+        {
+            public readonly List<Group> groups = new List<Group>();
+            public readonly Dictionary<int, int> slotOfToken = new Dictionary<int, int>();
+        }
+
+        // Prepared once per group field.
+        private readonly Dictionary<string, FieldGroups> groupsByField = new Dictionary<string, FieldGroups>(StringComparer.OrdinalIgnoreCase);
+
+        private FieldGroups GroupsOf(string field, List<MCFile> files, List<MCFile> sortedFiles)
+        {
+            if (groupsByField.TryGetValue(field, out var prepared)) return prepared;
+
+            prepared = new FieldGroups();
+            var groups = prepared.groups;
+            var scored = new List<int>();
+            foreach (var p in config.playlists)
+                if (p.groupField != null && p.sortToken.playlistOnly && string.Equals(p.groupField, field, StringComparison.OrdinalIgnoreCase)
+                    && layout.valueIndex.TryGetValue(p.sortToken.text, out int index) && !scored.Contains(index))
+                    scored.Add(index);
+
+            for (int k = 0; k < scored.Count; k++) prepared.slotOfToken[scored[k]] = k;
+
+            var byValue = new Dictionary<string, Group>(StringComparer.OrdinalIgnoreCase);
+            foreach (var file in files)
+            {
+                string value = file.getProperty(field);
+                if (value.Length == 0 || byValue.ContainsKey(value)) continue;
+                var group = new Group();
+                byValue[value] = group;
+                groups.Add(group);
+            }
+            foreach (var file in sortedFiles)
+            {
+                string value = file.getProperty(field);
+                if (value.Length > 0) byValue[value].members.Add(file);
+            }
+
+            foreach (var group in groups)
+            {
+                foreach (var file in group.members)
+                    if (file.LastPlayed != DateTime.MinValue && (group.earliest == DateTime.MinValue || file.LastPlayed < group.earliest))
+                        group.earliest = file.LastPlayed;
+                if (scored.Count == 0) continue;
+                group.scores = new int[scored.Count];
+                scorer.Reset();
+                foreach (var file in group.members) scorer.Add(file);
+                for (int k = 0; k < scored.Count; k++)
+                    group.scores[k] = scorer.Value(scored[k]);
+            }
+
+            groupsByField[field] = prepared;
+            return prepared;
+        }
+
+        private int Score(FieldGroups field, Group group, Token token)
+        {
+            if (token.playlistOnly) return group.scores[field.slotOfToken[layout.valueIndex[token.text]]];
+            long sum = 0;
+            foreach (var file in group.members) sum += file.StatsValue(token.text);
+            return sum >= int.MaxValue ? int.MaxValue : (int)sum;
+        }
+
+        private void PopulateGroupedPlaylist(MCPlaylist playlist, List<MCFile> files, List<MCFile> sortedFiles)
+        {
+            var token = playlist.sortToken;
+            var field = GroupsOf(playlist.groupField, files, sortedFiles);
+            var ranked = field.groups
+                .Select(g => (group: g, score: Score(field, g, token)))
+                .Where(x => x.score > 0)
+                .OrderByDescending(x => x.score)
+                .ThenByDescending(x => x.group.earliest)
+                .Select(x => x.group);
+            if (playlist.max > 0) ranked = ranked.Take(playlist.max);
+
+            playlist.files = ranked.SelectMany(g => g.members.OrderByDescending(f => f.StatsValue(token.text))).ToList();
+        }
+
+        private bool PopulatePlaylist(MCPlaylist playlist, List<MCFile> files, List<MCFile> sortedFiles)
+        {
+            if (playlist.groupField != null)
+            {
+                PopulateGroupedPlaylist(playlist, files, sortedFiles);
+                return true;
+            }
+            return PopulatePlaylist(playlist, sortedFiles);
         }
 
         private bool PopulatePlaylist(MCPlaylist playlist, List<MCFile> files)

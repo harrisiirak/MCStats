@@ -35,6 +35,11 @@ namespace ZStats
 
         public string getProperty(string name) => ExtensionData != null && ExtensionData.TryGetValue(name, out object value) ? value?.ToString() ?? "" : "";
 
+        // the Duration field in seconds; 0 when missing, unparsable, negative or not finite
+        public double Duration() =>
+            double.TryParse(getProperty("Duration"), NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
+            && seconds >= 0 && !double.IsInfinity(seconds) ? seconds : 0;
+
         public List<DateTime> played = new List<DateTime>();
         public List<DateTime> prePlayed = new List<DateTime>();
         public FileStats Stats;
@@ -49,6 +54,7 @@ namespace ZStats
         public int HistoryCount { get; private set; }           // [play history] length
         public int PreHistoryCount { get; private set; }        // [number plays] minus HistoryCount
         public DateTime HistoryStart { get; private set; }      // does not include pre-history
+        public int RecordedCount => played.Count - prePlayed.Count;     // recorded plays are played[0 .. RecordedCount)
         
 
         // debug method to generate random History spread out on last 2 years
