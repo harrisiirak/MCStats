@@ -12,7 +12,7 @@ public class UsageTests : IDisposable
             try { Directory.Delete(folder, true); } catch (IOException) { }
     }
 
-    private const string Banner = "ZStats v1.2.2 for JRiver MediaCenter, by Zybex";
+    private const string Banner = "ZStats v1.3.0 for JRiver MediaCenter, by Zybex and Harri Siirak <harri@siirak.ee>";
     private const string Usage = "Usage: ZStats [zstats.ini]";
 
     private string NewFolder()

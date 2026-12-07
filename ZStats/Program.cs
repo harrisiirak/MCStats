@@ -17,11 +17,11 @@ namespace ZStats
         static List<MCFile> files = new List<MCFile>();
 
         static readonly Version RequiredVersion = new Version(28, 0, 93);
-        static readonly Version ZStatsVersion = new Version(1, 2, 2);
+        static readonly Version ZStatsVersion = new Version(1, 3, 0);
 
         static void Main(string[] args)
         {
-            Console.WriteLine($"ZStats v{ZStatsVersion.ToString(3)} for JRiver MediaCenter, by Zybex\n");
+            Console.WriteLine($"ZStats v{ZStatsVersion.ToString(3)} for JRiver MediaCenter, by Zybex and Harri Siirak <harri@siirak.ee>\n");
             DateTime start = DateTime.Now;
             if (args.Length > 0 && Regex.IsMatch(args[0], @"^[-/]"))
             {

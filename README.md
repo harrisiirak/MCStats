@@ -10,6 +10,8 @@
 
 Please post any issues or requests using MC's [Interact forum](https://yabb.jriver.com/interact/index.php), where I'm known as **zybex**.
 
+Co-maintained by Harri Siirak <harri@siirak.ee>.
+
 <br>
 
 Features
