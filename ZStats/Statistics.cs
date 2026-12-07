@@ -12,6 +12,8 @@ namespace ZStats
         public List<Token> uniqueTokens = new List<Token>();
         public int totalPlays = 0;
         public int startYear;       // first year seen in PlayHistory
+        PlayScorer scorer;
+        StatsLayout layout;
 
         public Statistics(Config config)
         {
@@ -43,7 +45,9 @@ namespace ZStats
                 config.expandPlaylistYears(startYear);
 
             // calculate file stats
-            ComputeAll(files, new StatsLayout(config.uniqueTokens));
+            layout = new StatsLayout(config.uniqueTokens);
+            scorer = new PlayScorer(layout.tokens, config.Now);
+            ComputeAll(files);
 
             // populate playlists with top files
             if (config.updatePlaylists)
@@ -57,7 +61,7 @@ namespace ZStats
             return true;
         }
 
-        private void ComputeAll(List<MCFile> files, StatsLayout layout)
+        private void ComputeAll(List<MCFile> files)
         {
             Token[] tokens = layout.tokens;
             int T = tokens.Length;
@@ -99,6 +103,8 @@ namespace ZStats
                         case TokenType.PreHistory: v = file.PreHistoryCount; break;
                         case TokenType.Recent: v = file.LastPlayed < recentCut ? 0 : 1; break;
                         case TokenType.Unpopular: v = file.LastPlayed < unpopularCut ? 1 : 0; break;
+                        case TokenType.Favourites: case TokenType.Forgotten: case TokenType.Discovered: case TokenType.Rising:
+                            v = file.played.Count > 0 ? scorer.Value(i) : 0; break;
                     }
                     values[i] = v;
                 }
@@ -142,6 +148,7 @@ namespace ZStats
                         if (p >= rangeStart[r] && p < rangeEnd[r]) rangeCounts[r]++;
                 }
                 file.LastPlayed = earliest;
+                if (scorer.Active) { scorer.Reset(); scorer.Add(file); }
                 file.Stats = Build(file);
                 foreach (int y in touchedYears) yearHist[y] = 0;
                 touchedYears.Clear();
