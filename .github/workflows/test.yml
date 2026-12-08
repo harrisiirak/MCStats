@@ -13,6 +13,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Install ICU, which the Forgejo runner image lacks and dotnet needs
+        if: ${{ github.server_url != 'https://github.com' }}
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libicu-dev
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'

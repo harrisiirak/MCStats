@@ -1,6 +1,14 @@
 name: Release
 
+# Started by hand on Forgejo, which tags the version in ZStats.csproj and releases the binary.
+# The push mirror carries the tag to GitHub, where the tag builds the GitHub release.
 on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build everything, keep the binary as a run artifact and push nothing
+        type: boolean
+        default: false
   push:
     tags:
       - 'v*'
@@ -9,7 +17,71 @@ permissions:
   contents: write
 
 jobs:
+  # Forgejo leaves github.event_name empty in the job condition of a dispatched
+  # run, so the Forgejo job tells a dispatch from a tag push by the ref
   release:
+    if: ${{ github.server_url != 'https://github.com' && !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install ICU, which the Forgejo runner image lacks and dotnet needs
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libicu-dev
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Refuse a real release outside main
+        if: ${{ !inputs.dry_run && github.ref != 'refs/heads/main' }}
+        run: |
+          echo "A release runs from main; $GITHUB_REF can only start a dry run." >&2
+          exit 1
+      - name: Read version
+        run: |
+          version=$(sed -n 's:.*<AssemblyVersion>\([0-9]*\.[0-9]*\.[0-9]*\)\.0</AssemblyVersion>.*:\1:p' ZStats/ZStats.csproj)
+          [[ -n $version ]]
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+      - run: dotnet publish ZStats/ZStats.csproj -p:PublishProfile=Linux-x64 -o out
+      - run: mv out/ZStats ZStats-linux-x64
+      - name: Check version
+        run: |
+          output=$(./ZStats-linux-x64 --help | head -n 1)
+          echo "$output"
+          [[ $output == "ZStats v$VERSION for "* ]]
+      - name: Keep the binary of a dry run
+        if: ${{ inputs.dry_run }}
+        uses: https://data.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: release-${{ env.VERSION }}
+          path: ZStats-linux-x64
+          if-no-files-found: error
+      - name: Write release notes
+        run: |
+          previous=$(git describe --tags --abbrev=0)
+          git log --format='- %s' "$previous..HEAD" > /tmp/release-notes.md
+          cat /tmp/release-notes.md
+      - name: Tag and push
+        if: ${{ !inputs.dry_run }}
+        run: |
+          git tag "$TAG"
+          git push origin "$TAG"
+      - name: Create Forgejo release
+        if: ${{ !inputs.dry_run }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          api="$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/releases"
+          jq -n --arg tag "$TAG" --rawfile body /tmp/release-notes.md \
+            '{tag_name: $tag, name: $tag, body: $body}' > /tmp/release.json
+          id=$(curl -fsS -X POST "$api" \
+            -H "Authorization: token $TOKEN" -H 'Content-Type: application/json' \
+            -d @/tmp/release.json | jq -r .id)
+          curl -fsS -X POST "$api/$id/assets?name=ZStats-linux-x64" \
+            -H "Authorization: token $TOKEN" -F "attachment=@ZStats-linux-x64" > /dev/null
+
+  github-release:
+    if: ${{ github.event_name == 'push' && github.server_url == 'https://github.com' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
