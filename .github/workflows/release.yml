@@ -79,6 +79,9 @@ jobs:
             -d @/tmp/release.json | jq -r .id)
           curl -fsS -X POST "$api/$id/assets?name=ZStats-linux-x64" \
             -H "Authorization: token $TOKEN" -F "attachment=@ZStats-linux-x64" > /dev/null
+          sha256sum ZStats-linux-x64 > sha256sums
+          curl -fsS -X POST "$api/$id/assets?name=sha256sums" \
+            -H "Authorization: token $TOKEN" -F "attachment=@sha256sums" > /dev/null
 
   github-release:
     if: ${{ github.event_name == 'push' && github.server_url == 'https://github.com' }}
